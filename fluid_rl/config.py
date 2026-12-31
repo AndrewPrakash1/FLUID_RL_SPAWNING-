@@ -1,0 +1,115 @@
+"""Configuration objects and YAML loading for Fluid RL experiments.
+
+The run command is fixed (``bash scripts/orx_run.sh`` -> ``python -m
+fluid_rl.scripts.train --config configs/run.yaml``). Each experiment branch
+changes the committed YAML (or code); the command itself never carries knobs.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field, fields, is_dataclass
+from pathlib import Path
+from typing import Any, Dict
+
+import yaml
+
+
+@dataclass
+class EnvConfig:
+    # Which vendored environment to run (currently only predator_prey wired).
+    name: str = "predator_prey"
+    n_envs: int = 64
+    n_eval_envs: int = 16
+    # Training resets randomize initial population + per-episode cap.
+    population_explore: bool = True
+
+    # --- Predator-Prey constructor kwargs (upstream fluid_envs) ---
+    grid: int = 11
+    n_agents: int = 2
+    n_preys: int = 12
+    max_agents: int = 6
+    agent_view_mask: int = 7
+    stack_obs: int = 4
+    easy_capture: int = 0          # 0 = two predators required; 1 = one captures
+    prey_capture_reward: float = 5.0
+    # PP sign convention: costs are ADDED to rewards, so penalties are negative.
+    # Paper SIP uses c_spawn=10 -> spawn_cost=-10.0; SCP uses c_spawn=50 -> -50.
+    spawn_cost: float = -10.0
+    step_cost: float = -0.01
+    max_steps: int = 100
+    scaled_reward: bool = True     # True = size-inverse payoff (SIP); False = SCP
+    divide_spawn_cost: bool = True
+
+    seed: int = 0
+
+
+@dataclass
+class AlgoConfig:
+    gamma: float = 0.99
+    lr: float = 1e-3
+    hidden: int = 128
+    dueling: bool = True
+    layer_norm: bool = True
+
+    buffer_size: int = 50_000      # transitions (each holds max_agents slots)
+    batch_size: int = 256
+    learning_starts: int = 1_024
+    updates_per_iter: int = 2      # gradient updates per vectorized env step
+    target_update_interval: int = 200  # learner updates between hard target syncs
+    grad_clip: float = 1.0
+
+    # Epsilon-greedy over the base action distribution.
+    eps_start: float = 1.0
+    eps_final: float = 0.05
+    eps_decay_env_steps: int = 50_000
+    # Separate spawn exploration (paper Sec. 5.4): when acting randomly, the
+    # spawn action gets probability eps_spawn instead of uniform 1/|A|.
+    eps_spawn_max: float = 0.05
+    eps_spawn_ramp_env_steps: int = 200_000
+    spawn_action: int = 5          # PP action index for SPAWN
+
+
+@dataclass
+class TrainConfig:
+    # Total transitions collected across all parallel envs (not vec iterations).
+    total_env_steps: int = 300_000
+    log_interval_env_steps: int = 2_048
+    eval_interval_env_steps: int = 25_000
+    eval_episodes: int = 20
+    checkpoint_interval_env_steps: int = 100_000
+    seed: int = 0
+    device: str = "cpu"
+    run_name: str = "flat_vdn_pp"
+
+    env: EnvConfig = field(default_factory=EnvConfig)
+    algo: AlgoConfig = field(default_factory=AlgoConfig)
+
+
+def _resolve_hint(hint: Any) -> Any:
+    """Resolve a (possibly string, due to future annotations) type hint."""
+    if isinstance(hint, str):
+        return globals().get(hint)
+    return hint
+
+
+def _merge(cls, data: Dict[str, Any]):
+    """Construct a dataclass, ignoring unknown keys (forward-compatible configs)."""
+    if not is_dataclass(cls):
+        return data
+    data = data or {}
+    kwargs: Dict[str, Any] = {}
+    for f in fields(cls):
+        if f.name not in data:
+            continue
+        value = data[f.name]
+        hint = _resolve_hint(f.type)
+        if isinstance(value, dict) and is_dataclass(hint):
+            value = _merge(hint, value)
+        kwargs[f.name] = value
+    return cls(**kwargs)
+
+
+def load_config(path: str | Path) -> TrainConfig:
+    with open(path, "r") as fh:
+        raw = yaml.safe_load(fh) or {}
+    return _merge(TrainConfig, raw)

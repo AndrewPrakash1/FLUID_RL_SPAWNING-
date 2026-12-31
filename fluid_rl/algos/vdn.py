@@ -1,0 +1,141 @@
+"""Flat parameter-shared VDN for variable-population fluid agents.
+
+VDN decomposes the joint action-value as the sum of per-agent Q values over
+*active* slots. Because the Predator-Prey reward vector sums to the team's
+joint return (and is zero on inactive slots), the VDN target uses the summed
+per-agent reward and masks inactive slots out of both sums.
+"""
+
+from __future__ import annotations
+
+from typing import Dict
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from ..config import AlgoConfig
+from ..models.q_networks import AgentQ
+from .buffers import Batch
+
+
+class VDNAgent:
+    def __init__(self, obs_dim: int, act_dim: int, cfg: AlgoConfig,
+                 device: str = "cpu"):
+        self.cfg = cfg
+        self.device = device
+        self.act_dim = act_dim
+        self.spawn_action = cfg.spawn_action
+
+        self.q = AgentQ(
+            obs_dim, act_dim, hidden=cfg.hidden,
+            dueling=cfg.dueling, layer_norm=cfg.layer_norm,
+        ).to(device)
+        self.target_q = AgentQ(
+            obs_dim, act_dim, hidden=cfg.hidden,
+            dueling=cfg.dueling, layer_norm=cfg.layer_norm,
+        ).to(device)
+        self.target_q.load_state_dict(self.q.state_dict())
+        self.target_q.eval()
+
+        self.optim = torch.optim.Adam(self.q.parameters(), lr=cfg.lr)
+        self.update_count = 0
+
+    # ------------------------------------------------------------------ #
+    def _spawn_biased_random_actions(
+        self, batch: int, slots: int, eps_spawn: float
+    ) -> torch.Tensor:
+        """Random actions with spawn probability eps_spawn (paper Sec. 5.4)."""
+        probs = torch.full(
+            (self.act_dim,),
+            (1.0 - eps_spawn) / (self.act_dim - 1),
+            device=self.device)
+        probs[self.spawn_action] = eps_spawn
+        return torch.multinomial(
+            probs.expand(batch * slots, -1), 1
+        ).view(batch, slots)
+
+    def select_actions(
+        self,
+        obs: np.ndarray,
+        mask: np.ndarray,
+        epsilon: float,
+        eps_spawn: float,
+        evaluate: bool = False,
+    ) -> np.ndarray:
+        """Return int actions (B, M). Inactive slots get action 0."""
+        # np.array(..., copy=True): arrays handed back from JAX can be read-only.
+        obs_t = torch.as_tensor(
+            np.array(obs, dtype=np.float32, copy=True), device=self.device)
+        mask_t = torch.as_tensor(
+            np.array(mask, dtype=np.float32, copy=True), device=self.device)
+        b, m, _ = obs_t.shape
+
+        with torch.no_grad():
+            q_values = self.q(obs_t)
+            greedy = q_values.argmax(dim=-1)
+
+            if evaluate:
+                actions = greedy
+            else:
+                random_actions = self._spawn_biased_random_actions(
+                    b, m, eps_spawn)
+                use_random = (
+                    torch.rand(b, m, device=self.device) < epsilon
+                ) & (mask_t > 0.5)
+                actions = torch.where(use_random, random_actions, greedy)
+
+            actions = torch.where(mask_t > 0.5, actions,
+                                  torch.zeros_like(actions))
+        return actions.cpu().numpy().astype(np.int64)
+
+    # ------------------------------------------------------------------ #
+    def train_step(self, batch: Batch) -> Dict[str, float]:
+        cfg = self.cfg
+        q_all = self.q(batch.obs)                              # (B,M,A)
+        q_taken = q_all.gather(
+            2, batch.actions.unsqueeze(-1)).squeeze(-1)        # (B,M)
+        q_tot = (q_taken * batch.mask).sum(dim=1)              # (B,)
+
+        with torch.no_grad():
+            next_q = self.target_q(batch.next_obs)
+            next_max = next_q.max(dim=-1).values               # (B,M)
+            next_tot = (next_max * batch.next_mask).sum(dim=1)
+            reward_tot = (batch.rewards * batch.mask).sum(dim=1)
+            target = reward_tot + cfg.gamma * (1.0 - batch.done) * next_tot
+
+        loss = F.mse_loss(q_tot, target)
+
+        self.optim.zero_grad()
+        loss.backward()
+        grad_norm = torch.nn.utils.clip_grad_norm_(
+            self.q.parameters(), cfg.grad_clip)
+        self.optim.step()
+
+        self.update_count += 1
+        if self.update_count % cfg.target_update_interval == 0:
+            self.target_q.load_state_dict(self.q.state_dict())
+
+        return {
+            "loss": float(loss.item()),
+            "q_tot": float(q_tot.mean().item()),
+            "target_tot": float(target.mean().item()),
+            "reward_tot": float(reward_tot.mean().item()),
+            "grad_norm": float(grad_norm.item()),
+        }
+
+    # ------------------------------------------------------------------ #
+    def save(self, path: str) -> None:
+        torch.save({
+            "q": self.q.state_dict(),
+            "target_q": self.target_q.state_dict(),
+            "optim": self.optim.state_dict(),
+            "update_count": self.update_count,
+        }, path)
+
+    def load(self, path: str) -> None:
+        ckpt = torch.load(path, map_location=self.device, weights_only=True)
+        self.q.load_state_dict(ckpt["q"])
+        self.target_q.load_state_dict(ckpt["target_q"])
+        self.optim.load_state_dict(ckpt["optim"])
+        self.update_count = ckpt.get("update_count", 0)

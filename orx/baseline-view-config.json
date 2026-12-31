@@ -1,0 +1,13 @@
+{
+  "plan": [
+    {"phase": "train", "of": 1500000, "unit": "env_steps"},
+    {"phase": "final_eval", "of": 30, "unit": "episodes"}
+  ],
+  "brief": {
+    "question": "Does flat VDN with spawn treated as a primitive action learn to capture prey and adapt its spawn rate to the spawn cost on the reduced fluid Predator-Prey, while the lineage instrumentation logs correct parent->child edges?",
+    "healthy": "TD loss trends down; episode return and prey-capture rate rise over training; greedy eval return improves; spawn counts move off zero and final agent counts stay within 2-6; spawn_events.csv rows show parent_slot and child_slot consistent with new_agent_mask; ::orx:: progress advances every few seconds.",
+    "noise": "Episode means are NaN before the first 100-step episodes complete (~6.4k env steps with 64 envs); early behavior is dominated by epsilon=1 and the linearly ramping epsilon_spawn; single-seed curves are noisy and population_explore randomizes initial team size and cap each episode.",
+    "worth_a_flag": "loss becomes NaN/inf or q values explode; the process crashes or ::orx:: progress stalls for >10 minutes; zero prey captures and essentially zero spawns through 500k steps (would suggest a reward-sign, masking or exploration bug rather than a scientific null); spawn count saturates max_agents immediately and never backs off despite c_spawn=10."
+  },
+  "watch": {"minGapS": 60, "maxGapS": 1200}
+}

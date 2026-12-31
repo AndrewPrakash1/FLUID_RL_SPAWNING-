@@ -1,0 +1,20 @@
+<signal name="eval_return" label="Eval joint return" digits="2" better="higher" />
+<signal name="return200" label="Train return (last 200 ep)" digits="1" better="higher" />
+<signal name="eval_success" label="Eval capture rate" digits="2" better="higher" />
+<signal name="success" label="Train capture rate" digits="2" better="higher" />
+<signal name="eval_spawns" label="Eval spawns / episode" digits="2" better="higher" />
+<signal name="spawns" label="Train spawns / episode" digits="2" />
+<signal name="eval_agents" label="Eval final agents" digits="2" />
+<signal name="agents" label="Train final agents" digits="2" />
+<signal name="eval_captures" label="Eval prey captures" digits="2" better="higher" />
+<signal name="loss" label="TD loss" digits="3" better="lower" smooth="0.3" />
+<signal name="eps" label="epsilon" digits="2" />
+
+<view headline="eval_return return200">
+  <text>Flat parameter-shared **VDN** baseline on the reduced fluid Predator-Prey (size-inverse payoff, c_spawn=10). Headline is greedy-eval joint return; the population chart shows whether spawn decisions adapt. Healthy run: TD loss falls, capture rate and return rise, and spawn count moves off zero without saturating the cap. NaN loss, a crash, or zero captures/spawns through ~500k steps is worth flagging.</text>
+  <stats of="eval_return eval_success eval_spawns eval_agents" />
+  <chart y="eval_return return200" title="Joint return (eval greedy vs train recent)" />
+  <chart y="eval_success success" title="Prey capture / success rate" />
+  <chart y="eval_spawns spawns eval_agents agents" title="Spawning and population size" />
+  <chart y="loss" title="VDN TD loss" />
+</view>
