@@ -31,6 +31,11 @@ class EnvConfig:
     agent_view_mask: int = 7
     stack_obs: int = 4
     easy_capture: int = 0          # 0 = two predators required; 1 = one captures
+    # Penalty when exactly one predator is adjacent to an uncaught prey. The
+    # upstream env DEFAULT is -0.5 and it is broadcast to the whole team, but
+    # the paper's PredatorPrey.yaml / official rollout set penalty=0.0 (the
+    # paper's reward formula has no such term), so we default to 0.0.
+    penalty: float = 0.0
     prey_capture_reward: float = 5.0
     # PP sign convention: costs are ADDED to rewards, so penalties are negative.
     # Paper SIP uses c_spawn=10 -> spawn_cost=-10.0; SCP uses c_spawn=50 -> -50.
@@ -47,6 +52,7 @@ class EnvConfig:
 class AlgoConfig:
     gamma: float = 0.99
     lr: float = 1e-3
+    lr_min: float = 1e-4           # linear LR decay floor (paper: 1e-3 -> 1e-4)
     hidden: int = 128
     dueling: bool = True
     layer_norm: bool = True

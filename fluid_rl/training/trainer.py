@@ -67,6 +67,13 @@ def spawn_epsilon_at(env_step: int, cfg: TrainConfig) -> float:
     return a.eps_spawn_max * frac
 
 
+def learning_rate_at(env_step: int, cfg: TrainConfig) -> float:
+    """Linear LR decay from lr to lr_min over the whole run (paper schedule)."""
+    a = cfg.algo
+    frac = min(1.0, env_step / max(1, cfg.total_env_steps))
+    return a.lr + frac * (a.lr_min - a.lr)
+
+
 def _mean(xs: List[float]) -> float:
     return float(np.mean(xs)) if xs else float("nan")
 
@@ -217,6 +224,8 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
     while env_step < cfg.total_env_steps:
         eps = epsilon_at(env_step, cfg)
         eps_spawn = spawn_epsilon_at(env_step, cfg)
+        current_lr = learning_rate_at(env_step, cfg)
+        agent.set_learning_rate(current_lr)
         actions = agent.select_actions(obs, mask, eps, eps_spawn)
         next_obs, next_mask, rewards, dones, info = train_env.step(actions)
 
@@ -285,6 +294,7 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
                 "train/loss": loss_sum / max(1, upd_count),
                 "train/q_tot": q_sum / max(1, upd_count),
                 "train/reward_tot": rew_sum / max(1, upd_count),
+                "train/lr": current_lr,
                 "episodes_in_window": n_ep,
                 "episode/return_mean": _mean(win_returns),
                 "episode/return_se": _stderr(win_returns),

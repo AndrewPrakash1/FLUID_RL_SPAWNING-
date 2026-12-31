@@ -48,6 +48,7 @@ class FluidVecEnv:
             agent_view_mask=cfg.agent_view_mask,
             stack_obs=cfg.stack_obs,
             easy_capture=cfg.easy_capture,
+            penalty=cfg.penalty,
             prey_capture_reward=cfg.prey_capture_reward,
             spawn_cost=cfg.spawn_cost,
             step_cost=cfg.step_cost,

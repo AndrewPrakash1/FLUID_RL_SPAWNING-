@@ -26,8 +26,9 @@ env:
   agent_view_mask: 7
   stack_obs: 4
   easy_capture: 0
+  penalty: 0.0           # paper/official YAML disable the lone-predator penalty
   prey_capture_reward: 5.0
-  spawn_cost: -10.0      # paper c_spawn=10 (SIP)
+  spawn_cost: -10.0      # paper c_spawn=10 (SIP); PP sign convention is negative
   step_cost: -0.01       # paper c_step=0.01
   max_steps: 100
   scaled_reward: true    # SIP: per-agent capture payoff divided by population
@@ -37,17 +38,18 @@ env:
 algo:
   gamma: 0.99
   lr: 0.001
+  lr_min: 0.0001
   hidden: 128
   dueling: true
   layer_norm: true
   buffer_size: 50000
-  batch_size: 256
+  batch_size: 512
   learning_starts: 2048
-  updates_per_iter: 2
+  updates_per_iter: 4
   target_update_interval: 200
   grad_clip: 1.0
   eps_start: 1.0
-  eps_final: 0.05
+  eps_final: 0.1          # paper VDN epsilon ~0.1
   eps_decay_env_steps: 100000
   eps_spawn_max: 0.05          # paper VDN PP value
   eps_spawn_ramp_env_steps: 800000

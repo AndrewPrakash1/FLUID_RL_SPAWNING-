@@ -41,6 +41,10 @@ class VDNAgent:
         self.optim = torch.optim.Adam(self.q.parameters(), lr=cfg.lr)
         self.update_count = 0
 
+    def set_learning_rate(self, lr: float) -> None:
+        for group in self.optim.param_groups:
+            group["lr"] = float(lr)
+
     # ------------------------------------------------------------------ #
     def _spawn_biased_random_actions(
         self, batch: int, slots: int, eps_spawn: float
