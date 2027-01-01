@@ -24,7 +24,7 @@ import torch
 
 from .algos.vdn import VDNAgent
 from .config import EnvConfig
-from .envs.fluid_vec_env import build_predator_prey
+from .envs.fluid_vec_env import build_env
 
 DEFAULT_BANK_SEED = 20270101
 
@@ -57,7 +57,7 @@ def evaluate_fixed_bank(
     instance during training to avoid re-tracing JIT for every checkpoint.
     """
     if env is None:
-        env = build_predator_prey(env_cfg)
+        env = build_env(env_cfg)
     k = int(n_episodes)
 
     reset_keys = jax.random.split(jax.random.PRNGKey(seed_base), k)
@@ -67,6 +67,9 @@ def evaluate_fixed_bank(
     active = np.ones(k, dtype=bool)
     ep_spawn = np.zeros(k, dtype=np.float64)
     ep_caught = np.zeros(k, dtype=np.float64)
+    ep_type1 = np.zeros(k, dtype=np.float64)
+    ep_type2 = np.zeros(k, dtype=np.float64)
+    ep_first_spawn = np.full(k, -1.0, dtype=np.float64)
     records: List[Optional[dict]] = [None] * k
 
     for t in range(env.max_steps):
@@ -85,10 +88,20 @@ def evaluate_fixed_bank(
         (obs, mask), state, _rewards, terminal, info = jax.vmap(env.step)(
             step_keys, state, jnp.asarray(actions))
 
-        new_spawn = np.asarray(info["new_agent_mask"]).sum(axis=1)
+        new_mask = np.asarray(info["new_agent_mask"])
+        new_spawn = new_mask.sum(axis=1)
         caught = np.asarray(info["caught_prey"])
         ep_spawn += np.where(active, new_spawn, 0.0)
         ep_caught += np.where(active, caught, 0.0)
+        if "child_type" in info:
+            ctype = np.asarray(info["child_type"])
+            is_new = new_mask > 0.5
+            ep_type1 += np.where(
+                active, (is_new & (ctype < 1.5)).sum(axis=1), 0.0)
+            ep_type2 += np.where(
+                active, (is_new & (ctype >= 1.5)).sum(axis=1), 0.0)
+            just_spawned = active & (ep_first_spawn < 0) & (new_spawn > 0.5)
+            ep_first_spawn = np.where(just_spawned, float(t + 1), ep_first_spawn)
 
         done = np.asarray(terminal[:, 0]) > 0.5
         prey_alive = np.asarray(info["prey_alive"])
@@ -100,6 +113,11 @@ def evaluate_fixed_bank(
                     "length": float(np.asarray(
                         info["returned_episode_lengths"])[i]),
                     "spawns": float(ep_spawn[i]),
+                    "type1_spawns": float(ep_type1[i]),
+                    "type2_spawns": float(ep_type2[i]),
+                    "first_spawn_step": float(ep_first_spawn[i]),
+                    "optimal_spawn": 1.0 if (
+                        ep_spawn[i] == 1.0 and ep_type2[i] == 1.0) else 0.0,
                     "final_agents": float(np.asarray(
                         info["active_agents"])[i]),
                     "captures": float(ep_caught[i]),
@@ -113,6 +131,8 @@ def evaluate_fixed_bank(
     # max_steps always terminates, so every record should be filled; guard anyway.
     episodes = [r for r in records if r is not None]
     returns = [r["return"] for r in episodes]
+    spawn_steps = [r["first_spawn_step"] for r in episodes
+                   if r["first_spawn_step"] >= 0]
     summary = {
         "return_mean": _mean(returns),
         "return_se": _se(returns),
@@ -121,6 +141,10 @@ def evaluate_fixed_bank(
         "final_agents_mean": _mean([r["final_agents"] for r in episodes]),
         "captures_mean": _mean([r["captures"] for r in episodes]),
         "success_rate": _mean([r["success"] for r in episodes]),
+        "type1_spawn_mean": _mean([r["type1_spawns"] for r in episodes]),
+        "type2_spawn_mean": _mean([r["type2_spawns"] for r in episodes]),
+        "optimal_spawn_rate": _mean([r["optimal_spawn"] for r in episodes]),
+        "spawn_time_mean": _mean(spawn_steps),
         "n_episodes": float(len(episodes)),
     }
     if return_episodes:

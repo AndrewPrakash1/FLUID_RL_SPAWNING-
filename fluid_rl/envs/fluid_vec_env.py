@@ -16,7 +16,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from fluid_envs import PredatorPrey
+from fluid_envs import Foraging, PredatorPrey
 
 from ..config import EnvConfig
 
@@ -49,6 +49,40 @@ def build_predator_prey(cfg: EnvConfig) -> PredatorPrey:
     )
 
 
+def build_lbf(cfg: EnvConfig) -> Foraging:
+    """Construct the single-agent (unbatched) JAX Fluid LBF env.
+
+    Typed-spawn testbed: initial agents carry levels in ``init_agent_levels``
+    (default {1,2}), foods in ``init_food_levels`` (default {2,3,4,5}), and
+    every spawn inherits its parent's level (upstream rule), so the high-level
+    spawn head's choice of parent slot is also its choice of child type.
+    """
+    if cfg.name != "lbf":
+        raise NotImplementedError(
+            f"Expected lbf config, got {cfg.name!r}")
+    return Foraging(
+        grid_size=list(cfg.grid_size),
+        init_num_agents=cfg.init_num_agents,
+        max_agents=cfg.max_agents,
+        num_food=cfg.num_food,
+        max_level=cfg.max_level,
+        max_steps=cfg.max_steps,
+        agent_view=list(cfg.agent_view),
+        init_agent_levels=list(cfg.init_agent_levels),
+        init_food_levels=list(cfg.init_food_levels),
+        spawn_cost=cfg.spawn_cost,
+        step_cost=cfg.step_cost,
+        VarA=True,
+    )
+
+
+def build_env(cfg: EnvConfig):
+    """Dispatch to the constructor for the configured environment."""
+    if cfg.name == "lbf":
+        return build_lbf(cfg)
+    return build_predator_prey(cfg)
+
+
 class FluidVecEnv:
     """Batched fluid Predator-Prey with auto-reset, exposing numpy arrays."""
 
@@ -59,20 +93,20 @@ class FluidVecEnv:
         population_explore: Optional[bool] = None,
         seed: Optional[int] = None,
     ):
-        if cfg.name != "predator_prey":
+        if cfg.name not in ("predator_prey", "lbf"):
             raise NotImplementedError(
-                f"Only predator_prey is wired so far, got {cfg.name!r}")
+                f"Only predator_prey and lbf are wired so far, got {cfg.name!r}")
         self.cfg = cfg
         self.n_envs = int(n_envs if n_envs is not None else cfg.n_envs)
         self.population_explore = (
             cfg.population_explore if population_explore is None
             else population_explore)
 
-        self.env = build_predator_prey(cfg)
+        self.env = build_env(cfg)
         self.max_agents = self.env.max_agents
         self.obs_dim = self.env.obs_dim
         self.act_dim = self.env.act_dim
-        self.spawn_action = 5
+        self.spawn_action = 6 if cfg.name == "lbf" else 5
 
         self._rng = jax.random.PRNGKey(
             int(cfg.seed if seed is None else seed))

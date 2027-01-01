@@ -45,6 +45,18 @@ class EnvConfig:
     scaled_reward: bool = True     # True = size-inverse payoff (SIP); False = SCP
     divide_spawn_cost: bool = True
 
+    # --- Fluid Level-Based Foraging (name: lbf) constructor kwargs ---
+    # Typed-spawn testbed: initial agents levels {1,2}, foods {2,3,4,5}, max 4
+    # agents, spawn cost 1.0, step cost 0.025 (paper Sec. 6.1.3). Spawned
+    # children inherit their parent's level, so child type = parent level.
+    grid_size: list = field(default_factory=lambda: [6, 6])
+    init_num_agents: int = 2
+    num_food: int = 4
+    max_level: int = 5
+    agent_view: list = field(default_factory=lambda: [11, 11])
+    init_agent_levels: list = field(default_factory=lambda: [1, 2])
+    init_food_levels: list = field(default_factory=lambda: [2, 3, 4, 5])
+
     seed: int = 0
 
 
@@ -104,6 +116,19 @@ class AlgoConfig:
     # spawn and give the 4th spawn its negative marginal (-4.46):
     # immediate shaped spawn reward = -10 + DeltaPhi = +3.75 (x3), -4.46.
     spawn_potential: list = field(default_factory=list)
+
+    # --- Typed hierarchical spawn head (Fluid LBF) ----------------------
+    # A centralized high-level head chooses one of {no-spawn, spawn from
+    # active slot k} per env step. Under LBF's inherited-level rule the chosen
+    # parent slot's level is the child type (1 or 2), so the head jointly
+    # decides when to spawn, which parent/type to spawn, and its advantage is
+    # attributed to that parent's slot decision (lineage credit to parent).
+    # It is trained with a learned GAE block team advantage from a centralized
+    # team critic (no oracle potential).
+    typed_spawn_head: bool = False
+    spawn_block_steps: int = 16        # team rollout block length for GAE
+    spawn_gae_lambda: float = 0.95     # GAE lambda for the block advantage
+    spawn_adv_normalize: bool = True   # normalize block advantages
 
 
 @dataclass

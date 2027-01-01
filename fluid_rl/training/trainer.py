@@ -20,11 +20,13 @@ from typing import Dict, List, Optional
 import numpy as np
 import torch
 
-from ..algos import ReplayBuffer, VDNAgent, SpawnController
+from ..algos import (
+    ReplayBuffer, VDNAgent, SpawnController, TypedSpawnController,
+)
 from ..algos.spawn_head import shaped_agent_rewards
 from ..config import TrainConfig
 from ..envs import FluidVecEnv
-from ..envs.fluid_vec_env import build_predator_prey
+from ..envs.fluid_vec_env import build_env
 from ..evaluation import evaluate_fixed_bank
 
 try:  # vendored at repo root; a missing helper must never stop training
@@ -174,20 +176,41 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
 
     os.makedirs("checkpoints", exist_ok=True)
 
-    train_env = FluidVecEnv(cfg.env, population_explore=True, seed=cfg.seed)
+    # PP trains with randomized initial population / per-episode cap; LBF
+    # keeps the paper's fixed two-agent start (levels {1,2}, cap 4), since the
+    # typed-spawn optimum is defined for that initial condition.
+    train_pop_explore = (
+        bool(cfg.env.population_explore) if cfg.env.name == "lbf" else True)
+    train_env = FluidVecEnv(
+        cfg.env, population_explore=train_pop_explore, seed=cfg.seed)
     # Reused raw env for the deterministic fixed-seed evaluation bank.
-    eval_env = build_predator_prey(cfg.env)
+    eval_env = build_env(cfg.env)
+    # Keep the VDN SPAWN index aligned with the configured environment.
+    cfg.algo.spawn_action = int(train_env.spawn_action)
 
     agent = VDNAgent(train_env.obs_dim, train_env.act_dim, cfg.algo, device)
     buffer = ReplayBuffer(
         cfg.algo.buffer_size, train_env.max_agents, train_env.obs_dim,
         seed=cfg.seed)
 
-    # SECA-2: separate spawn head + centralized team critic (own optimizers).
-    controller = (
-        SpawnController(train_env.obs_dim, cfg.algo, device)
-        if (cfg.algo.spawn_head and cfg.algo.allow_spawn) else None
-    )
+    # Separate spawn head + centralized team critic (own optimizers):
+    #  * SECA-2 binary spawn head for PredatorPrey (cfg.spawn_head)
+    #  * Typed hierarchical spawn/type head for LBF (cfg.typed_spawn_head)
+    controller = None
+    if cfg.algo.allow_spawn and cfg.algo.typed_spawn_head:
+        slot_level_indices = None
+        if cfg.env.name == "lbf":
+            num_food = int(cfg.env.num_food)
+            slot_level_indices = [
+                3 * num_food + 6 * i + 2
+                for i in range(train_env.max_agents)
+            ]
+        controller = TypedSpawnController(
+            train_env.obs_dim, train_env.max_agents, cfg.algo, device,
+            slot_level_indices=slot_level_indices,
+            spawn_action=train_env.spawn_action)
+    elif cfg.algo.allow_spawn and cfg.algo.spawn_head:
+        controller = SpawnController(train_env.obs_dim, cfg.algo, device)
 
     def _save_checkpoint(name: str) -> None:
         extra = ({"spawn_head": controller.state_dict()}
@@ -218,6 +241,7 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
     m = train_env.max_agents
     ep_spawn = np.zeros(b, dtype=np.float64)
     ep_caught = np.zeros(b, dtype=np.float64)
+    ep_type2 = np.zeros(b, dtype=np.float64)
 
     # Windowed episode accumulators (reset every log interval).
     win_returns: List[float] = []
@@ -226,6 +250,7 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
     win_finals: List[float] = []
     win_captures: List[float] = []
     win_success: List[float] = []
+    win_type2: List[float] = []
     all_returns: List[float] = []
 
     loss_sum = 0.0
@@ -233,7 +258,7 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
     rew_sum = 0.0
     upd_count = 0
     ctrl_sums: Dict[str, float] = {}
-    ctrl_count = 0
+    ctrl_counts: Dict[str, int] = {}
 
     env_step = 0
     vec_iter = 0
@@ -265,12 +290,22 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
         next_obs, next_mask, rewards, dones, info = train_env.step(actions)
 
         if controller is not None:
-            ctrl_metrics = controller.update(
-                rewards, next_obs, next_mask, dones,
-                train_actor=(env_step >= cfg.algo.spawn_warmup_env_steps))
-            for k, v in ctrl_metrics.items():
-                ctrl_sums[k] = ctrl_sums.get(k, 0.0) + v
-            ctrl_count += 1
+            if isinstance(controller, TypedSpawnController):
+                ctrl_metrics = controller.observe(
+                    rewards, next_obs, next_mask, dones, info,
+                    train_actor=(
+                        env_step >= cfg.algo.spawn_warmup_env_steps))
+            else:
+                ctrl_metrics = controller.update(
+                    rewards, next_obs, next_mask, dones,
+                    train_actor=(
+                        env_step >= cfg.algo.spawn_warmup_env_steps))
+            if ctrl_metrics:
+                for k, v in ctrl_metrics.items():
+                    if v is None or not math.isfinite(float(v)):
+                        continue
+                    ctrl_sums[k] = ctrl_sums.get(k, 0.0) + float(v)
+                    ctrl_counts[k] = ctrl_counts.get(k, 0) + 1
 
         # --- spawn event log + per-episode accumulators ------------------ #
         new_mask = info["new_agent_mask"]
@@ -287,6 +322,7 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
                         float(active_after[env_i])])
         ep_spawn += new_mask.sum(axis=1)
         ep_caught += info["caught_prey"]
+        ep_type2 += ((new_mask > 0.5) & (child_type >= 1.5)).sum(axis=1)
 
         # Fair-shaping control: when the separate spawn head is off, the
         # committed oracle population potential is applied directly to the
@@ -311,6 +347,7 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
                 ret = float(info["returned_episode_returns"][env_i])
                 length = float(info["returned_episode_lengths"][env_i])
                 spawns = float(ep_spawn[env_i])
+                type2s = float(ep_type2[env_i])
                 final_n = float(info["active_agents"][env_i])
                 caught = float(ep_caught[env_i])
                 success = 1.0 if float(info["prey_alive"][env_i].sum()) == 0.0 else 0.0
@@ -320,9 +357,11 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
                 win_finals.append(final_n)
                 win_captures.append(caught)
                 win_success.append(success)
+                win_type2.append(type2s)
                 all_returns.append(ret)
                 ep_spawn[env_i] = 0.0
                 ep_caught[env_i] = 0.0
+                ep_type2[env_i] = 0.0
 
         obs, mask = next_obs, next_mask
         env_step += b
@@ -360,11 +399,13 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
                 "episode/final_agents_mean": _mean(win_finals),
                 "episode/captures_mean": _mean(win_captures),
                 "episode/success_rate": _mean(win_success),
+                "episode/type2_spawn_mean": _mean(win_type2),
                 "episode/return_all_mean": _mean(all_returns[-200:]),
             }
-            if ctrl_count > 0:
-                for k, v in ctrl_sums.items():
-                    record[k] = v / ctrl_count
+            for k, v in ctrl_sums.items():
+                cnt = ctrl_counts.get(k, 0)
+                if cnt > 0:
+                    record[k] = v / cnt
             record.update({f"eval/{k}": v for k, v in last_eval.items()})
             metrics_fh.write(json.dumps(record) + "\n")
             metrics_fh.flush()
@@ -378,8 +419,9 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
                 "success": _num(record["episode/success_rate"]),
                 "loss": _num(record["train/loss"]),
                 "eps": _num(eps),
+                "type2": _num(record["episode/type2_spawn_mean"]),
             }
-            if ctrl_count > 0:
+            if "spawn_head/p_spawn" in record:
                 orx_metrics["spawn_p"] = _num(
                     record.get("spawn_head/p_spawn"))
                 orx_metrics["spawn_adv"] = _num(
@@ -395,6 +437,8 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
                     "eval_agents": _num(last_eval.get("final_agents_mean")),
                     "eval_success": _num(last_eval.get("success_rate")),
                     "eval_captures": _num(last_eval.get("captures_mean")),
+                    "eval_type2": _num(last_eval.get("type2_spawn_mean")),
+                    "eval_optimal": _num(last_eval.get("optimal_spawn_rate")),
                 })
             run.step(env_step, **orx_metrics)
 
@@ -414,9 +458,10 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
             # reset window accumulators
             win_returns.clear(); win_lengths.clear(); win_spawns.clear()
             win_finals.clear(); win_captures.clear(); win_success.clear()
+            win_type2.clear()
             loss_sum = q_sum = rew_sum = 0.0
             upd_count = 0
-            ctrl_sums.clear(); ctrl_count = 0
+            ctrl_sums.clear(); ctrl_counts.clear()
             last_log_step = env_step
 
         # --- periodic evaluation ----------------------------------------- #
@@ -462,7 +507,9 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
                 return_mean=round(final_eval["return_mean"], 4),
                 spawn_mean=round(final_eval["spawn_mean"], 4),
                 final_agents=round(final_eval["final_agents_mean"], 3),
-                success_rate=round(final_eval["success_rate"], 4))
+                success_rate=round(final_eval["success_rate"], 4),
+                type2_spawn_mean=round(final_eval.get("type2_spawn_mean", 0.0), 4),
+                optimal_spawn_rate=round(final_eval.get("optimal_spawn_rate", 0.0), 4))
     except Exception:
         pass
 

@@ -131,9 +131,10 @@ class VDNAgent:
 
         with torch.no_grad():
             next_q = self.target_q(batch.next_obs)
-            if cfg.spawn_head and cfg.allow_spawn:
-                # SECA-2: spawn is controlled by the separate spawn head, so
-                # the VDN movement bootstrap must not evaluate future spawns.
+            if (cfg.spawn_head or cfg.typed_spawn_head) and cfg.allow_spawn:
+                # SECA-2 / typed head: spawn is controlled by the separate
+                # spawn head, so the VDN movement bootstrap must not evaluate
+                # future spawns.
                 next_q = next_q.clone()
                 next_q[..., self.spawn_action] = -1e9
             next_max = next_q.max(dim=-1).values               # (B,M)

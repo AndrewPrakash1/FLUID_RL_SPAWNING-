@@ -65,8 +65,8 @@ class CellEntity(IntEnum):
 class EnvState:
     agent_positions: jnp.ndarray           # shape (num_agents, 2)
     agent_levels: jnp.ndarray              # shape (num_agents,)
-    agent_alive: jnp.ndarray               # shape (num_agents,), bool mask
-    agent_parents: jnp.ndarray             # shape (num_agents,), int32 parent IDs (-1 for none)
+    agent_alive: jnp.ndarray               # shape (num_agents,), int32 mask
+    agent_parents: jnp.ndarray             # shape (num_agents,), int32 #children spawned per slot
     prev_actions: jnp.ndarray 
     food_positions: jnp.ndarray            # shape (num_food, 2)
     food_levels: jnp.ndarray               # shape (num_food,)
@@ -76,6 +76,15 @@ class EnvState:
     returned_episode_returns: float   # shape (num_agents,)
     step: int                              # current timestep
     rng: Any                               # PRNG key
+    # --- Lineage extension (this fork of fluid-envs) -----------------------
+    # Explicit parent->child bookkeeping mirroring PredatorPrey. In Fluid LBF
+    # the spawned child inherits its parent's level, so `child_type` is the
+    # child's level (type id: 1 or 2 in the typed experiment; equal to the
+    # parent's level for spawned slots, and the agent's own level for roots).
+    parent_id: jnp.ndarray = struct.field(default_factory=lambda: jnp.zeros((0,), dtype=jnp.int32))
+    birth_step: jnp.ndarray = struct.field(default_factory=lambda: jnp.zeros((0,), dtype=jnp.int32))
+    child_type: jnp.ndarray = struct.field(default_factory=lambda: jnp.zeros((0,), dtype=jnp.int32))
+    returned_episode_lengths: int = 0
     population_explore: jnp.bool_ = False
     max_pop_cap: chex.Array = struct.field(default_factory=lambda: jnp.int32(0))
 
@@ -130,6 +139,10 @@ class Foraging:
             assert len(init_agent_levels) == self.init_num_agents, \
                 f"init_agent_levels must be shape ({self.init_num_agents},)"
         self.init_agent_levels = init_agent_levels
+        if init_agent_levels is not None:
+            self.max_init_level = int(jnp.max(jnp.asarray(init_agent_levels)))
+        else:
+            self.max_init_level = self.max_level
 
         if init_food_levels is not None:
             init_food_levels = jnp.asarray(init_food_levels, dtype=jnp.int32)
@@ -359,12 +372,14 @@ class Foraging:
             extra_n = jnp.maximum(0, init_agents - self.init_num_agents)  # int32
 
             rng, subkey = jax.random.split(rng)
-            # static-size pool for all potential extras
+            # static-size pool for all potential extras. Paper Sec. 5.4: sampled
+            # levels are constrained to the max level among initially present
+            # agents (instead of the full 1..max_level range).
             tail_len = self.max_agents - self.init_num_agents
             extra_pool = jax.random.randint(
                 subkey,
                 (tail_len,),
-                1, self.max_level + 1,
+                1, self.max_init_level + 1,
                 dtype=jnp.int32,
             )
 
@@ -387,6 +402,9 @@ class Foraging:
         else: food_levels = self.init_food_levels
 
         agent_parents = jnp.where(agent_active_mask, 0, -1).astype(jnp.int32) 
+        parent_id = -jnp.ones((self.max_agents,), dtype=jnp.int32)
+        birth_step = jnp.zeros((self.max_agents,), dtype=jnp.int32)
+        child_type = jnp.where(agent_active_mask, agent_levels, 0).astype(jnp.int32)
         prev_actions = jnp.full((self.max_agents,), Action.NONE, dtype=jnp.int32)
         
         state = EnvState(
@@ -402,6 +420,10 @@ class Foraging:
             episode_returns=0.0,
             returned_episode_returns=0.0,
             step=0, rng=rng,
+            parent_id=parent_id,
+            birth_step=birth_step,
+            child_type=child_type,
+            returned_episode_lengths=0,
             population_explore=jnp.asarray(population_explore, dtype=jnp.bool_),
             max_pop_cap=max_pop_cap,
         )
@@ -498,9 +520,10 @@ class Foraging:
         # ------------------------------------------------------------------
         # 4. Spawn phase
         # ------------------------------------------------------------------
-        spawn_requests = (actions == Action.SPAWN) & state.agent_alive
+        caught_prey = jnp.sum(state.food_alive - food_alive).astype(jnp.float32)
+        spawn_requests = (actions == Action.SPAWN) & (state.agent_alive > 0)
         num_requests = jnp.sum(spawn_requests.astype(jnp.int32))
-        
+
         alive_now = jnp.sum(state.agent_alive.astype(jnp.int32))
         slots = jnp.maximum(0, state.max_pop_cap - alive_now)
         num_requests_satisfiable = jnp.minimum(num_requests, slots)
@@ -509,57 +532,99 @@ class Foraging:
 
         alive_before_spawn = state.agent_alive
         spawned_mask = jnp.zeros((self.max_agents,), dtype=jnp.int32)
-        parents = state.agent_parents  # start from previous vector
+        parents = state.agent_parents  # per-slot count of children spawned
+        parent_id = state.parent_id
+        birth_step = state.birth_step
+        child_type = state.child_type
+        spawn_parent = -jnp.ones((self.max_agents,), dtype=jnp.int32)
+
+        # Order successful requesters by slot ID: the k-th child gets the k-th
+        # active requester as its parent (upstream attributed every child to
+        # argmax(request), losing multi-spawn lineage).
+        parent_order_init = jnp.full((self.max_agents,), -1, dtype=jnp.int32)
+
+        def _collect_parents(carry, slot_idx):
+            arr, count = carry
+            arr = jax.lax.cond(
+                spawn_requests[slot_idx],
+                lambda a: a.at[count].set(slot_idx),
+                lambda a: a,
+                arr,
+            )
+            return (arr, count + spawn_requests[slot_idx].astype(jnp.int32)), None
+
+        (parent_order, _), _ = jax.lax.scan(
+            _collect_parents,
+            (parent_order_init, jnp.int32(0)),
+            jnp.arange(self.max_agents, dtype=jnp.int32),
+        )
 
         def spawn_fn(carry, i):
-            grid, rng, positions, agent_alive, agent_levels, par_buf, remaining, spawned_mask = carry
+            (grid, rng, positions, agent_alive, agent_levels, par_buf,
+             pid_buf, birth_buf, ctype_buf, sp_buf, remaining, spawn_mask,
+             n_spawned) = carry
 
             def do_spawn(c):
-                g, r_key, pos_buf, alive_buf, lvl_buf, par_buf, rem, spawn_mask = c
+                (g, r_key, pos_buf, alive_buf, lvl_buf, par_buf2, pid_buf2,
+                 birth_buf2, ctype_buf2, sp_buf2, rem, spawn_mask2, k) = c
                 r_key, new_pos = self._sample_one_position(r_key, g)
                 g = g.at[new_pos[0], new_pos[1]].set(CellEntity.AGENT)
                 pos_buf = pos_buf.at[i].set(new_pos)
-                alive_buf = alive_buf.at[i].set(True)
+                alive_buf = alive_buf.at[i].set(jnp.int32(1))
 
-                # Decide level and record parent ------------------------------------------------
-                parent_idx = jnp.argmax(spawn_requests.astype(jnp.int32) * jnp.arange(self.max_agents))
-                lvl_buf = lvl_buf.at[i].set(self._decide_spawn_level(state.agent_levels[parent_idx]))                
-                par_buf = par_buf.at[parent_idx].add(1)  
-                par_buf = par_buf.at[i].set(0)  # Set parent index for the new agent    
-                spawn_mask = spawn_mask.at[i].set(True)
-                return g, r_key, pos_buf, alive_buf, lvl_buf, par_buf, rem - 1, spawn_mask
-
+                # Type decision: child inherits its parent's level.
+                parent_idx = parent_order[k]
+                new_level = self._decide_spawn_level(
+                    state.agent_levels[parent_idx])
+                lvl_buf = lvl_buf.at[i].set(new_level)
+                par_buf2 = par_buf2.at[parent_idx].add(1)
+                par_buf2 = par_buf2.at[i].set(0)
+                pid_buf2 = pid_buf2.at[i].set(parent_idx)
+                birth_buf2 = birth_buf2.at[i].set(state.step + 1)
+                ctype_buf2 = ctype_buf2.at[i].set(new_level)
+                sp_buf2 = sp_buf2.at[i].set(parent_idx)
+                spawn_mask2 = spawn_mask2.at[i].set(jnp.int32(1))
+                return (g, r_key, pos_buf, alive_buf, lvl_buf, par_buf2,
+                        pid_buf2, birth_buf2, ctype_buf2, sp_buf2, rem - 1,
+                        spawn_mask2, k + 1)
 
             def no_spawn(c): return c
 
-            cond = jnp.logical_not(agent_alive[i]) & (remaining > 0)
-            return jax.lax.cond(cond, do_spawn, no_spawn, (grid, rng, positions, agent_alive, agent_levels, par_buf, remaining, spawned_mask)), None
+            cond = (agent_alive[i] == 0) & (remaining > 0)
+            return jax.lax.cond(
+                cond, do_spawn, no_spawn,
+                (grid, rng, positions, agent_alive, agent_levels, par_buf,
+                 pid_buf, birth_buf, ctype_buf, sp_buf, remaining, spawn_mask,
+                 n_spawned)), None
 
-        (grid, rng, positions, agent_alive, agent_levels, parents, _, spawned_mask), _ = jax.lax.scan(
+        (grid, rng, positions, agent_alive, agent_levels, parents, parent_id,
+         birth_step, child_type, spawn_parent, _, spawned_mask, _), _ = jax.lax.scan(
             spawn_fn,
-            (grid, state.rng, positions, state.agent_alive, agent_levels, parents, num_requests_satisfiable, spawned_mask),
-            jnp.arange(self.max_agents)
-        )                
+            (grid, state.rng, positions, state.agent_alive, agent_levels,
+             parents, parent_id, birth_step, child_type, spawn_parent,
+             num_requests_satisfiable, spawned_mask, jnp.int32(0)),
+            jnp.arange(self.max_agents, dtype=jnp.int32)
+        )
         num_successful_spawns = jnp.sum(spawned_mask.astype(jnp.float32))
         num_alive_before = jnp.sum(alive_before_spawn.astype(jnp.float32))
         cost_per_agent = jnp.where(num_successful_spawns > 0,
                                  (self.spawn_cost * num_successful_spawns) / jnp.where(num_alive_before == 0, 1, num_alive_before),
-                                0.0)
+                                 0.0)
         costs = -cost_per_agent * alive_before_spawn.astype(jnp.float32)
         costs -= self.step_cost * alive_before_spawn.astype(jnp.float32)
-        
+
         rewards += costs
-        
+
         step = state.step + 1
-        
-        terminal = jnp.logical_or(jnp.all(jnp.logical_not(food_alive.astype(bool))), step >= self.max_steps)                
+
+        terminal = jnp.logical_or(jnp.all(jnp.logical_not(food_alive.astype(bool))), step >= self.max_steps)
         terminal_flags = jnp.full((self.max_agents,), terminal)
 
         new_episode_returns = state.episode_returns + jnp.sum(rewards)
         episode_returns = new_episode_returns * (1 - terminal)
         returned_episode_returns = state.returned_episode_returns * (1 - terminal) + new_episode_returns * terminal
-        
-        
+        returned_episode_lengths = state.returned_episode_lengths * (1 - terminal) + step * terminal
+
         def reset_state(_):
             rng1, _ = jax.random.split(rng)
             return self.reset(rng1, state.population_explore)[1]
@@ -579,26 +644,38 @@ class Foraging:
                 returned_episode_returns=returned_episode_returns,
                 step=step,
                 rng=rng,
+                parent_id=parent_id,
+                birth_step=birth_step,
+                child_type=child_type,
+                returned_episode_lengths=returned_episode_lengths,
                 population_explore=state.population_explore,
                 max_pop_cap=state.max_pop_cap,
-            )        
+            )
         next_state = jax.lax.cond(terminal, reset_state, continue_state, operand=None)
-        
-        info = {}        
+
+        info = {}
         info['costs'] = costs
-        info['food_alive'] = jnp.sum(food_alive)        
+        info['food_alive'] = jnp.sum(food_alive)
         info['returned_episode'] = terminal
         info['success_flags'] = success_flags
 
         info['parents'] = parents
-        
-        info["active_agents"] = jnp.sum(agent_alive)                                
+
+        info["active_agents"] = jnp.sum(agent_alive)
         info["step_episode_returns"] = jnp.sum(rewards)
-        info["returned_episode_returns"] = returned_episode_returns 
-        
-        
-        # jax.debug.breakpoint()
-        
+        info["returned_episode_returns"] = returned_episode_returns
+        info["returned_episode_lengths"] = returned_episode_lengths
+        # Canonical keys shared with PredatorPrey so the trainer/evaluator can
+        # consume either environment without branching.
+        info['prey_alive'] = food_alive.astype(jnp.float32)
+        info['caught_prey'] = caught_prey
+        info['num_spawn'] = num_successful_spawns
+        info['new_agent_mask'] = spawned_mask.astype(jnp.float32)
+        info['spawn_parent'] = spawn_parent
+        info['parent_id'] = parent_id
+        info['birth_step'] = birth_step
+        info['child_type'] = child_type
+
         return self.get_obs(next_state), next_state, rewards, terminal_flags, info
 
     def render(self, state: EnvState, figsize=(6, 6), highlight=None):

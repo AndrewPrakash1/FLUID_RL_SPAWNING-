@@ -1,6 +1,6 @@
 """Evaluate a trained checkpoint on the deterministic fixed-seed bank.
 
-Scores every checkpoint/run on the SAME prey layouts, removing the RNG-stream
+Scores every checkpoint/run on the SAME layouts, removing the RNG-stream
 confound in the old periodic evaluation.
 
 Usage:
@@ -19,9 +19,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from fluid_rl.algos import SpawnController, VDNAgent
+from fluid_rl.algos import SpawnController, TypedSpawnController, VDNAgent
 from fluid_rl.config import load_config
-from fluid_rl.envs.fluid_vec_env import build_predator_prey
+from fluid_rl.envs.fluid_vec_env import build_env
 from fluid_rl.evaluation import evaluate_fixed_bank
 
 
@@ -37,19 +37,37 @@ def main() -> None:
     args = p.parse_args()
 
     cfg = load_config(args.config)
-    env = build_predator_prey(cfg.env)
+    env = build_env(cfg.env)
+    # Align action indices with the environment (PP: spawn 5, LBF: spawn 6).
+    cfg.algo.spawn_action = int(env.act_dim - 1)
     agent = VDNAgent(env.obs_dim, env.act_dim, cfg.algo, cfg.device)
     ckpt = agent.load(args.checkpoint)
     if args.no_spawn:
         agent.cfg.allow_spawn = False
 
     controller = None
-    if cfg.algo.spawn_head and cfg.algo.allow_spawn:
+    wants_controller = (
+        (cfg.algo.typed_spawn_head or cfg.algo.spawn_head)
+        and cfg.algo.allow_spawn and not args.no_spawn)
+    if wants_controller:
         if "spawn_head" not in ckpt:
             raise SystemExit(
-                "config has algo.spawn_head=true but checkpoint has no "
-                "spawn_head state")
-        controller = SpawnController(env.obs_dim, cfg.algo, cfg.device)
+                "config has algo.spawn_head/typed_spawn_head=true but "
+                "checkpoint has no spawn_head state")
+        if cfg.algo.typed_spawn_head:
+            slot_level_indices = None
+            if cfg.env.name == "lbf":
+                num_food = int(cfg.env.num_food)
+                slot_level_indices = [
+                    3 * num_food + 6 * i + 2
+                    for i in range(env.max_agents)
+                ]
+            controller = TypedSpawnController(
+                env.obs_dim, env.max_agents, cfg.algo, cfg.device,
+                slot_level_indices=slot_level_indices,
+                spawn_action=cfg.algo.spawn_action)
+        else:
+            controller = SpawnController(env.obs_dim, cfg.algo, cfg.device)
         controller.load_state_dict(ckpt["spawn_head"])
 
     result = evaluate_fixed_bank(
