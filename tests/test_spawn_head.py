@@ -3,7 +3,8 @@
 import numpy as np
 import torch
 
-from fluid_rl.algos.spawn_head import SpawnController, shaped_team_reward
+from fluid_rl.algos.spawn_head import (
+    SpawnController, shaped_agent_rewards, shaped_team_reward)
 from fluid_rl.algos.vdn import VDNAgent
 from fluid_rl.config import AlgoConfig, EnvConfig
 from fluid_rl.envs.fluid_vec_env import build_predator_prey
@@ -81,6 +82,34 @@ def test_potential_shaping_amortises_block_value():
     assert torch.allclose(out_done, r)
     # Empty potential = identity.
     assert torch.allclose(shaped_team_reward(r, mask, mask, done, [], gamma), r)
+
+
+def test_agent_reward_shaping_sums_to_team_shaping():
+    phi = [0.0, 0.0, 0.0, 13.75, 27.5, 41.25, 46.79]
+    gamma = 0.99
+    b, m = 3, 6
+    mask = torch.zeros(b, m)
+    next_mask = torch.zeros(b, m)
+    rewards = torch.zeros(b, m)
+    done = torch.zeros(b)
+    # b=0: spawn 2 -> 3, b=1: spawn 5 -> 6, b=2: terminal.
+    mask[0, :2] = 1.0; next_mask[0, :3] = 1.0
+    mask[1, :5] = 1.0; next_mask[1, :6] = 1.0
+    mask[2, :2] = 1.0; next_mask[2, :2] = 1.0; done[2] = 1.0
+    rewards[0, :2] = torch.tensor([-10.0, 0.0])
+    rewards[1, :5] = torch.tensor([-10.0, 0.0, 0.0, 0.0, 1.0])
+    rewards[2, :2] = torch.tensor([0.5, 0.0])
+    out = shaped_agent_rewards(
+        rewards, mask, next_mask, done, phi, gamma)
+    r_team = (rewards * mask).sum(-1)
+    ref = shaped_team_reward(r_team, mask, next_mask, done, phi, gamma)
+    assert torch.allclose((out * mask).sum(-1), ref, atol=1e-5)
+    # Inactive slots stay exactly zero.
+    assert (out[mask < 0.5] == 0).all()
+    # First valid block spawn (2->3) has positive shaped team reward.
+    assert ref[0] > 3.0
+    # 6th agent (5->6) is negative after -10 cost.
+    assert ref[1] < -3.0
 
 
 def test_exploration_floor_and_critic_warmup():

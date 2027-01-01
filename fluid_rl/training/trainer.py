@@ -21,6 +21,7 @@ import numpy as np
 import torch
 
 from ..algos import ReplayBuffer, VDNAgent, SpawnController
+from ..algos.spawn_head import shaped_agent_rewards
 from ..config import TrainConfig
 from ..envs import FluidVecEnv
 from ..envs.fluid_vec_env import build_predator_prey
@@ -287,8 +288,22 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
         ep_spawn += new_mask.sum(axis=1)
         ep_caught += info["caught_prey"]
 
+        # Fair-shaping control: when the separate spawn head is off, the
+        # committed oracle population potential is applied directly to the
+        # flat VDN team reward (same Phi and gamma as SECA-2's TeamCritic).
+        # Evaluation and episode-return logging still use the true env reward.
+        if controller is None and cfg.algo.spawn_potential:
+            rewards_for_learn = shaped_agent_rewards(
+                torch.as_tensor(rewards, dtype=torch.float32),
+                torch.as_tensor(mask, dtype=torch.float32),
+                torch.as_tensor(next_mask, dtype=torch.float32),
+                torch.as_tensor(dones, dtype=torch.float32),
+                cfg.algo.spawn_potential, cfg.algo.gamma,
+            ).numpy()
+        else:
+            rewards_for_learn = rewards
         buffer.add_batch(
-            obs, mask, actions, rewards, next_obs, next_mask, dones)
+            obs, mask, actions, rewards_for_learn, next_obs, next_mask, dones)
 
         # --- completed episodes (auto-reset already happened in env) ----- #
         for env_i in range(b):

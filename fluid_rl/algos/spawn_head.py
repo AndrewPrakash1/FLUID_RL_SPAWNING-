@@ -97,6 +97,33 @@ def shaped_team_reward(
             - phi[n_t])
 
 
+def shaped_agent_rewards(
+    rewards: torch.Tensor,
+    mask_t: torch.Tensor,
+    next_mask_t: torch.Tensor,
+    done_t: torch.Tensor,
+    potential,
+    gamma: float,
+) -> torch.Tensor:
+    """Per-agent reward shaping whose active-mask sum is shaped_team_reward.
+
+    Used by the fair-shaping control (flat VDN trained with the same oracle
+    population potential as SECA-2, but no separate spawn head / team critic).
+    The team shaping delta is split evenly over active agents so that
+    ``(r_shaped * mask).sum(-1)`` equals ``shaped_team_reward(r_team, ...)``;
+    optional fields for inactive slots remain zero.
+    """
+    if not potential:
+        return rewards
+    r_team = (rewards * mask_t).sum(dim=-1)
+    r_team_shaped = shaped_team_reward(
+        r_team, mask_t, next_mask_t, done_t, potential, gamma)
+    delta = r_team_shaped - r_team
+    n_active = mask_t.sum(dim=-1).clamp(min=1.0)
+    share = (delta / n_active).unsqueeze(-1) * mask_t
+    return rewards + share
+
+
 class TeamCritic(nn.Module):
     """Centralised team value V_phi(s_team) predicting remaining joint return.
 
