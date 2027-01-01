@@ -29,7 +29,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--config", required=True)
     p.add_argument("--checkpoint", required=True)
-    p.add_argument("--episodes", type=int, default=32)
+    p.add_argument("--episodes", type=int, default=128)
     p.add_argument("--seed-base", type=int, default=20270101)
     p.add_argument("--no-spawn", action="store_true",
                    help="Mask the spawn action at eval (control).")

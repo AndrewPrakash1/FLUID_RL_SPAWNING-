@@ -43,7 +43,7 @@ def _se(xs: List[float]) -> float:
 def evaluate_fixed_bank(
     agent: VDNAgent,
     env_cfg: EnvConfig,
-    n_episodes: int = 32,
+    n_episodes: int = 128,
     seed_base: int = DEFAULT_BANK_SEED,
     env=None,
     return_episodes: bool = False,
@@ -106,7 +106,7 @@ def evaluate_fixed_bank(
     # max_steps always terminates, so every record should be filled; guard anyway.
     episodes = [r for r in records if r is not None]
     returns = [r["return"] for r in episodes]
-    return {
+    summary = {
         "return_mean": _mean(returns),
         "return_se": _se(returns),
         "length_mean": _mean([r["length"] for r in episodes]),
