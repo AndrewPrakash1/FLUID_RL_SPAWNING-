@@ -1,0 +1,23 @@
+<signal name="eval_return" label="Eval joint return (128 bank)" digits="2" better="higher" />
+<signal name="return200" label="Train return (last 200 ep)" digits="1" better="higher" />
+<signal name="eval_captures" label="Eval prey captures" digits="2" better="higher" />
+<signal name="eval_success" label="Eval full-capture rate" digits="2" better="higher" />
+<signal name="eval_spawns" label="Eval spawns / episode" digits="2" />
+<signal name="eval_agents" label="Eval final agents" digits="2" />
+<signal name="spawns" label="Train spawns / episode" digits="2" />
+<signal name="agents" label="Train final agents" digits="2" />
+<signal name="spawn_p" label="Spawn head P(spawn) (active slots)" digits="3" />
+<signal name="spawn_adv" label="Team TD advantage at spawn steps" digits="2" />
+<signal name="spawn_critic_loss" label="Team critic TD loss" digits="2" better="lower" />
+<signal name="loss" label="VDN TD loss" digits="2" better="lower" smooth="0.3" />
+<signal name="eps" label="Movement epsilon" digits="2" />
+
+<view headline="eval_return return200">
+  <text>**SECA-2: separate spawn/stop head + centralized team critic** on 12 prey / cap 6, scored on the deterministic 128-seed dev bank. Target = interior optimum **B\*=3 spawns / 5 agents** (+10.03 return, 8.98 captures). Flat VDN over-spawns to cap (5.38 return); trained no-spawn gets 9.29 return but only 2.3 captures / 0% success. Success = spawn count moves toward ~3 and return beats flat VDN with CI excluding 0, without abandoning captures.</text>
+  <stats of="eval_return eval_captures eval_success eval_spawns eval_agents" />
+  <chart y="eval_return return200" title="Joint return (128-bank eval vs train recent)" />
+  <chart y="eval_spawns eval_agents spawns agents" title="Spawns and population (target ~3 spawns / 5 agents)" />
+  <chart y="eval_captures eval_success" title="Captures and full-capture rate" />
+  <chart y="spawn_p spawn_adv" title="Spawn head probability and team advantage" />
+  <chart y="loss spawn_critic_loss" title="VDN loss vs team critic loss" />
+</view>

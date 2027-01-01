@@ -1,0 +1,1036 @@
+{
+  "return_mean": 7.814525285270065,
+  "return_se": 0.40932161042936305,
+  "length_mean": 97.0859375,
+  "spawn_mean": 4.0,
+  "final_agents_mean": 6.0,
+  "captures_mean": 10.671875,
+  "success_rate": 0.0859375,
+  "n_episodes": 128.0,
+  "episodes": [
+    {
+      "return": 9.7000093460083,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.099983215332031,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.159984588623047,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.349993705749512,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.170011043548584,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.16000509262085,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.0799994468688965,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.309990882873535,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.799997806549072,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.600017547607422,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.089999198913574,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.27998161315918,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.399977684020996,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 10.199993133544922,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.0600004196167,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.370002746582031,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.299979209899902,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.210000038146973,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.170001029968262,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.289981842041016,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.09000825881958,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.469991683959961,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 15.759998321533203,
+      "length": 74.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 12.0,
+      "success": 1.0
+    },
+    {
+      "return": 17.790008544921875,
+      "length": 41.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 12.0,
+      "success": 1.0
+    },
+    {
+      "return": 4.369998455047607,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.279979705810547,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.059979438781738,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.330007076263428,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.099989891052246,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.600006103515625,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.079992294311523,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.349994659423828,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.159977912902832,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.28996467590332,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.059985160827637,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.469997406005859,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.099979400634766,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.080002307891846,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.310006141662598,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.459994316101074,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.079994201660156,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.34999942779541,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 16.920011520385742,
+      "length": 53.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 12.0,
+      "success": 1.0
+    },
+    {
+      "return": 9.069977760314941,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.489975929260254,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.970011711120605,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.099999904632568,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.350009918212891,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.14000129699707,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.190009117126465,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.2200212478637695,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.059993743896484,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.299980163574219,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.1000142097473145,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.199980735778809,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 16.87999153137207,
+      "length": 53.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 12.0,
+      "success": 1.0
+    },
+    {
+      "return": 4.360003471374512,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.079987525939941,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.730013847351074,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.079984664916992,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.4700026512146,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.149996757507324,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.059983253479004,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.62999439239502,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 5.470000267028809,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.05998420715332,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.129981994628906,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.14998722076416,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.059974670410156,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": -0.8299885392189026,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 9.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.329998016357422,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.609987258911133,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.769987106323242,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.619995594024658,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.079998970031738,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.32996654510498,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.419991493225098,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.5499906539917,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 14.989988327026367,
+      "length": 86.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 12.0,
+      "success": 1.0
+    },
+    {
+      "return": 9.260008811950684,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.059969902038574,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": -0.7199952602386475,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 9.0,
+      "success": 0.0
+    },
+    {
+      "return": 15.679983139038086,
+      "length": 77.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 12.0,
+      "success": 1.0
+    },
+    {
+      "return": 9.059967041015625,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 14.379980087280273,
+      "length": 95.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 12.0,
+      "success": 1.0
+    },
+    {
+      "return": 4.09998893737793,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.169976234436035,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.079970359802246,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.219989776611328,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.429983139038086,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.079998016357422,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.279985427856445,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.06998348236084,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.579998016357422,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.090003490447998,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 15.229991912841797,
+      "length": 83.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 12.0,
+      "success": 1.0
+    },
+    {
+      "return": 5.289992332458496,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 17.98000144958496,
+      "length": 35.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 12.0,
+      "success": 1.0
+    },
+    {
+      "return": 4.0799994468688965,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.079983234405518,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.059998035430908,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.149971008300781,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.379976272583008,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.190011978149414,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.139986038208008,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.279994010925293,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.06999683380127,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.100006103515625,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.110009670257568,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.059980392456055,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.059996604919434,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.499991416931152,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.199989318847656,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 17.19000244140625,
+      "length": 53.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 12.0,
+      "success": 1.0
+    },
+    {
+      "return": 5.659998893737793,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.169997215270996,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.220013618469238,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.539985656738281,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.099968910217285,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.219995498657227,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": -25.539945602416992,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 4.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.099981307983398,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.070000171661377,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 9.109992980957031,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 11.0,
+      "success": 0.0
+    },
+    {
+      "return": 15.680023193359375,
+      "length": 77.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 12.0,
+      "success": 1.0
+    },
+    {
+      "return": 4.089999198913574,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.07000207901001,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    },
+    {
+      "return": 4.070000171661377,
+      "length": 100.0,
+      "spawns": 4.0,
+      "final_agents": 6.0,
+      "captures": 10.0,
+      "success": 0.0
+    }
+  ]
+}

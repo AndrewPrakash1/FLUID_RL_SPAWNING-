@@ -1,0 +1,36 @@
+{
+  "n_events": 46,
+  "episodes": 12,
+  "pearson_r": -0.14997929491553627,
+  "spearman_r": -0.08541473943879124,
+  "sign_agreement": 0.30434782608695654,
+  "q_adv_mean": 2.64848112023395,
+  "oracle_adv_mean": -3.0599303241252707,
+  "oracle_positive_frac": 0.30434782608695654,
+  "by_spawn_order": {
+    "2->3": {
+      "n": 12,
+      "oracle_adv_mean": -5.977070612005331,
+      "q_adv_mean": 6.498457908630371,
+      "oracle_positive_frac": 0.0
+    },
+    "3->4": {
+      "n": 12,
+      "oracle_adv_mean": 0.8180481224217688,
+      "q_adv_mean": 2.217463811238607,
+      "oracle_positive_frac": 0.5833333333333334
+    },
+    "4->5": {
+      "n": 12,
+      "oracle_adv_mean": -1.3668349444745302,
+      "q_adv_mean": 0.4566179911295573,
+      "oracle_positive_frac": 0.5
+    },
+    "5->6": {
+      "n": 10,
+      "oracle_adv_mean": -6.244650570106536,
+      "q_adv_mean": 1.1759654998779296,
+      "oracle_positive_frac": 0.1
+    }
+  }
+}

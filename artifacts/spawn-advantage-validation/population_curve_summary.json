@@ -1,0 +1,47 @@
+{
+  "0": {
+    "return": -1.2499986708164215,
+    "captures": 0.15,
+    "spawns": 0.0,
+    "final_agents": 2.0,
+    "length": 100.0,
+    "return_se": 0.4095890207199257,
+    "captures_se": 0.08191780219091253
+  },
+  "1": {
+    "return": -3.240002727508545,
+    "captures": 1.95,
+    "spawns": 1.0,
+    "final_agents": 3.0,
+    "length": 100.0,
+    "return_se": 0.9230250913528437,
+    "captures_se": 0.18460484112942718
+  },
+  "2": {
+    "return": 4.519989645481109,
+    "captures": 5.7,
+    "spawns": 2.0,
+    "final_agents": 4.0,
+    "length": 100.0,
+    "return_se": 2.1182167141664188,
+    "captures_se": 0.4236433455284366
+  },
+  "3": {
+    "return": 4.806516069173813,
+    "captures": 7.95,
+    "spawns": 3.0,
+    "final_agents": 5.0,
+    "length": 100.0,
+    "return_se": 2.576777257560096,
+    "captures_se": 0.5154201147965047
+  },
+  "4": {
+    "return": 6.06700122281909,
+    "captures": 9.9,
+    "spawns": 3.85,
+    "final_agents": 5.85,
+    "length": 92.7,
+    "return_se": 1.9987672493608668,
+    "captures_se": 0.5073149130989857
+  }
+}

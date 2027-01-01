@@ -1,0 +1,496 @@
+{
+  "comparisons": {
+    "control_final - baseline": {
+      "dev": {
+        "return": {
+          "diff": -13.7277,
+          "se": 1.2161,
+          "t": -11.29,
+          "wins": 17,
+          "losses": 111
+        },
+        "captures": {
+          "diff": -2.2188,
+          "se": 0.2808,
+          "t": -7.9,
+          "wins": 19,
+          "losses": 97
+        },
+        "success": {
+          "diff": -0.1406,
+          "se": 0.0308,
+          "t": -4.56,
+          "wins": 0,
+          "losses": 18
+        },
+        "spawns": {
+          "diff": 0.1875,
+          "se": 0.0346,
+          "t": 5.41,
+          "wins": 24,
+          "losses": 0
+        },
+        "final_agents": {
+          "diff": 0.1875,
+          "se": 0.0346,
+          "t": 5.41,
+          "wins": 24,
+          "losses": 0
+        }
+      },
+      "heldout": {
+        "return": {
+          "diff": -13.4703,
+          "se": 1.3193,
+          "t": -10.21,
+          "wins": 17,
+          "losses": 111
+        },
+        "captures": {
+          "diff": -2.0781,
+          "se": 0.3002,
+          "t": -6.92,
+          "wins": 28,
+          "losses": 87
+        },
+        "success": {
+          "diff": -0.1406,
+          "se": 0.0308,
+          "t": -4.56,
+          "wins": 0,
+          "losses": 18
+        },
+        "spawns": {
+          "diff": 0.2266,
+          "se": 0.0371,
+          "t": 6.1,
+          "wins": 29,
+          "losses": 0
+        },
+        "final_agents": {
+          "diff": 0.2266,
+          "se": 0.0371,
+          "t": 6.1,
+          "wins": 29,
+          "losses": 0
+        }
+      }
+    },
+    "control_best - baseline": {
+      "dev": {
+        "return": {
+          "diff": 2.6735,
+          "se": 0.7381,
+          "t": 3.62,
+          "wins": 63,
+          "losses": 65
+        },
+        "captures": {
+          "diff": 1.0312,
+          "se": 0.1876,
+          "t": 5.5,
+          "wins": 66,
+          "losses": 27
+        },
+        "success": {
+          "diff": 0.0156,
+          "se": 0.0457,
+          "t": 0.34,
+          "wins": 18,
+          "losses": 16
+        },
+        "spawns": {
+          "diff": 0.1875,
+          "se": 0.0346,
+          "t": 5.41,
+          "wins": 24,
+          "losses": 0
+        },
+        "final_agents": {
+          "diff": 0.1875,
+          "se": 0.0346,
+          "t": 5.41,
+          "wins": 24,
+          "losses": 0
+        }
+      },
+      "heldout": {
+        "return": {
+          "diff": 2.4038,
+          "se": 0.7961,
+          "t": 3.02,
+          "wins": 65,
+          "losses": 63
+        },
+        "captures": {
+          "diff": 1.0547,
+          "se": 0.2049,
+          "t": 5.15,
+          "wins": 66,
+          "losses": 35
+        },
+        "success": {
+          "diff": 0.0,
+          "se": 0.0415,
+          "t": 0.0,
+          "wins": 14,
+          "losses": 14
+        },
+        "spawns": {
+          "diff": 0.2266,
+          "se": 0.0371,
+          "t": 6.1,
+          "wins": 29,
+          "losses": 0
+        },
+        "final_agents": {
+          "diff": 0.2266,
+          "se": 0.0371,
+          "t": 6.1,
+          "wins": 29,
+          "losses": 0
+        }
+      }
+    },
+    "control_final - seca2_final": {
+      "dev": {
+        "return": {
+          "diff": -19.1168,
+          "se": 1.0597,
+          "t": -18.04,
+          "wins": 2,
+          "losses": 126
+        },
+        "captures": {
+          "diff": -2.2656,
+          "se": 0.2214,
+          "t": -10.23,
+          "wins": 17,
+          "losses": 98
+        },
+        "success": {
+          "diff": -0.1484,
+          "se": 0.0315,
+          "t": -4.71,
+          "wins": 0,
+          "losses": 19
+        },
+        "spawns": {
+          "diff": 0.6172,
+          "se": 0.0648,
+          "t": 9.53,
+          "wins": 60,
+          "losses": 0
+        },
+        "final_agents": {
+          "diff": 0.6172,
+          "se": 0.0648,
+          "t": 9.53,
+          "wins": 60,
+          "losses": 0
+        }
+      },
+      "heldout": {
+        "return": {
+          "diff": -18.372,
+          "se": 1.0792,
+          "t": -17.02,
+          "wins": 2,
+          "losses": 126
+        },
+        "captures": {
+          "diff": -2.2578,
+          "se": 0.2423,
+          "t": -9.32,
+          "wins": 15,
+          "losses": 99
+        },
+        "success": {
+          "diff": -0.1094,
+          "se": 0.0277,
+          "t": -3.95,
+          "wins": 0,
+          "losses": 14
+        },
+        "spawns": {
+          "diff": 0.5625,
+          "se": 0.0654,
+          "t": 8.6,
+          "wins": 53,
+          "losses": 0
+        },
+        "final_agents": {
+          "diff": 0.5625,
+          "se": 0.0654,
+          "t": 8.6,
+          "wins": 53,
+          "losses": 0
+        }
+      }
+    },
+    "control_best - seca2_final": {
+      "dev": {
+        "return": {
+          "diff": -2.7156,
+          "se": 0.7307,
+          "t": -3.72,
+          "wins": 36,
+          "losses": 92
+        },
+        "captures": {
+          "diff": 0.9844,
+          "se": 0.1775,
+          "t": 5.55,
+          "wins": 71,
+          "losses": 29
+        },
+        "success": {
+          "diff": 0.0078,
+          "se": 0.0451,
+          "t": 0.17,
+          "wins": 17,
+          "losses": 16
+        },
+        "spawns": {
+          "diff": 0.6172,
+          "se": 0.0648,
+          "t": 9.53,
+          "wins": 60,
+          "losses": 0
+        },
+        "final_agents": {
+          "diff": 0.6172,
+          "se": 0.0648,
+          "t": 9.53,
+          "wins": 60,
+          "losses": 0
+        }
+      },
+      "heldout": {
+        "return": {
+          "diff": -2.498,
+          "se": 0.676,
+          "t": -3.69,
+          "wins": 36,
+          "losses": 92
+        },
+        "captures": {
+          "diff": 0.875,
+          "se": 0.1809,
+          "t": 4.84,
+          "wins": 64,
+          "losses": 36
+        },
+        "success": {
+          "diff": 0.0312,
+          "se": 0.0429,
+          "t": 0.73,
+          "wins": 17,
+          "losses": 13
+        },
+        "spawns": {
+          "diff": 0.5625,
+          "se": 0.0654,
+          "t": 8.6,
+          "wins": 53,
+          "losses": 0
+        },
+        "final_agents": {
+          "diff": 0.5625,
+          "se": 0.0654,
+          "t": 8.6,
+          "wins": 53,
+          "losses": 0
+        }
+      }
+    },
+    "control_best - control_final": {
+      "dev": {
+        "return": {
+          "diff": 16.4012,
+          "se": 0.9501,
+          "t": 17.26,
+          "wins": 121,
+          "losses": 7
+        },
+        "captures": {
+          "diff": 3.25,
+          "se": 0.1882,
+          "t": 17.27,
+          "wins": 117,
+          "losses": 1
+        },
+        "success": {
+          "diff": 0.1562,
+          "se": 0.0322,
+          "t": 4.85,
+          "wins": 20,
+          "losses": 0
+        },
+        "spawns": {
+          "diff": 0.0,
+          "se": 0.0,
+          "t": null,
+          "wins": 0,
+          "losses": 0
+        },
+        "final_agents": {
+          "diff": 0.0,
+          "se": 0.0,
+          "t": null,
+          "wins": 0,
+          "losses": 0
+        }
+      },
+      "heldout": {
+        "return": {
+          "diff": 15.8741,
+          "se": 1.0855,
+          "t": 14.62,
+          "wins": 122,
+          "losses": 6
+        },
+        "captures": {
+          "diff": 3.1328,
+          "se": 0.2143,
+          "t": 14.62,
+          "wins": 116,
+          "losses": 6
+        },
+        "success": {
+          "diff": 0.1406,
+          "se": 0.0308,
+          "t": 4.56,
+          "wins": 18,
+          "losses": 0
+        },
+        "spawns": {
+          "diff": 0.0,
+          "se": 0.0,
+          "t": null,
+          "wins": 0,
+          "losses": 0
+        },
+        "final_agents": {
+          "diff": 0.0,
+          "se": 0.0,
+          "t": null,
+          "wins": 0,
+          "losses": 0
+        }
+      }
+    }
+  },
+  "summaries": {
+    "control_final": {
+      "dev": {
+        "return_mean": -8.34813420730643,
+        "return_se": 0.9067281187312125,
+        "length_mean": 100.0,
+        "spawn_mean": 4.0,
+        "final_agents_mean": 6.0,
+        "captures_mean": 7.515625,
+        "success_rate": 0.0,
+        "n_episodes": 128.0
+      },
+      "heldout": {
+        "return_mean": -8.869700654409826,
+        "return_se": 0.9387753767012413,
+        "length_mean": 100.0,
+        "spawn_mean": 4.0,
+        "final_agents_mean": 6.0,
+        "captures_mean": 7.4140625,
+        "success_rate": 0.0,
+        "n_episodes": 128.0
+      }
+    },
+    "control_best": {
+      "dev": {
+        "return_mean": 8.053113993722945,
+        "return_se": 0.38540762015286034,
+        "length_mean": 97.25,
+        "spawn_mean": 4.0,
+        "final_agents_mean": 6.0,
+        "captures_mean": 10.765625,
+        "success_rate": 0.15625,
+        "n_episodes": 128.0
+      },
+      "heldout": {
+        "return_mean": 7.004366122186184,
+        "return_se": 0.44631157997639587,
+        "length_mean": 96.5,
+        "spawn_mean": 4.0,
+        "final_agents_mean": 6.0,
+        "captures_mean": 10.546875,
+        "success_rate": 0.140625,
+        "n_episodes": 128.0
+      }
+    },
+    "seca2_final": {
+      "dev": {
+        "return_mean": 10.768665951909497,
+        "return_se": 0.5929276123073633,
+        "length_mean": 96.1171875,
+        "spawn_mean": 3.3828125,
+        "final_agents_mean": 5.3828125,
+        "captures_mean": 9.78125,
+        "success_rate": 0.1484375,
+        "n_episodes": 128.0
+      },
+      "heldout": {
+        "return_mean": 9.502340822480619,
+        "return_se": 0.5807897985476707,
+        "length_mean": 97.4375,
+        "spawn_mean": 3.4375,
+        "final_agents_mean": 5.4375,
+        "captures_mean": 9.671875,
+        "success_rate": 0.109375,
+        "n_episodes": 128.0
+      }
+    },
+    "seca2_best": {
+      "dev": {
+        "return_mean": 7.814525285270065,
+        "return_se": 0.40932161042936305,
+        "length_mean": 97.0859375,
+        "spawn_mean": 4.0,
+        "final_agents_mean": 6.0,
+        "captures_mean": 10.671875,
+        "success_rate": 0.0859375,
+        "n_episodes": 128.0
+      },
+      "heldout": {
+        "return_mean": 7.783588641090319,
+        "return_se": 0.37460261042897913,
+        "length_mean": 96.8984375,
+        "spawn_mean": 4.0,
+        "final_agents_mean": 6.0,
+        "captures_mean": 10.6640625,
+        "success_rate": 0.109375,
+        "n_episodes": 128.0
+      }
+    },
+    "baseline": {
+      "dev": {
+        "return_mean": 5.379612523363903,
+        "return_se": 0.6566025904375965,
+        "length_mean": 97.609375,
+        "spawn_mean": 3.8125,
+        "final_agents_mean": 5.8125,
+        "captures_mean": 9.734375,
+        "success_rate": 0.140625,
+        "n_episodes": 128.0
+      },
+      "heldout": {
+        "return_mean": 4.600550093338825,
+        "return_se": 0.6964710092476274,
+        "length_mean": 97.3515625,
+        "spawn_mean": 3.7734375,
+        "final_agents_mean": 5.7734375,
+        "captures_mean": 9.4921875,
+        "success_rate": 0.140625,
+        "n_episodes": 128.0
+      }
+    }
+  }
+}

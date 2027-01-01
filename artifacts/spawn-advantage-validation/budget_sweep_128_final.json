@@ -1,0 +1,73 @@
+{
+  "checkpoint": "/Users/andrewbenjamin/.local/share/openresearch/files/fluid-rl/baseline-run2-flat-vdn/flat_vdn_final.pt",
+  "config": "/private/var/folders/bk/ld0h_tf117sf7762c6w4vk5w0000gn/T/opencode/pp12_cap6.yaml",
+  "episodes": 128,
+  "seed_base": 20270101,
+  "budgets": {
+    "0": {
+      "return_mean": -1.2187492093071342,
+      "return_se": 0.19558886014710852,
+      "captures_mean": 0.15625,
+      "spawns_mean": 0.0,
+      "success_rate": 0.0
+    },
+    "1": {
+      "return_mean": -4.864995647221804,
+      "return_se": 0.5261372422969647,
+      "captures_mean": 1.625,
+      "spawns_mean": 1.0,
+      "success_rate": 0.0
+    },
+    "2": {
+      "return_mean": 3.3637365363538265,
+      "return_se": 0.7900589921100798,
+      "captures_mean": 5.46875,
+      "spawns_mean": 2.0,
+      "success_rate": 0.0
+    },
+    "3": {
+      "return_mean": 10.032823098707013,
+      "return_se": 0.8340762858012511,
+      "captures_mean": 8.984375,
+      "spawns_mean": 3.0,
+      "success_rate": 0.0390625
+    },
+    "4": {
+      "return_mean": 5.573362450348213,
+      "return_se": 0.6703114830355207,
+      "captures_mean": 9.765625,
+      "spawns_mean": 3.8125,
+      "success_rate": 0.1640625
+    }
+  },
+  "marginals": [
+    {
+      "from_budget": 0,
+      "to_budget": 1,
+      "mean_delta": -3.6462464379146695,
+      "paired_se": 0.5599442037751348,
+      "t": -6.511803164181758
+    },
+    {
+      "from_budget": 1,
+      "to_budget": 2,
+      "mean_delta": 8.22873218357563,
+      "paired_se": 0.8829044188496282,
+      "t": 9.320071355275193
+    },
+    {
+      "from_budget": 2,
+      "to_budget": 3,
+      "mean_delta": 6.669086562353186,
+      "paired_se": 1.0436342951017583,
+      "t": 6.390252403210393
+    },
+    {
+      "from_budget": 3,
+      "to_budget": 4,
+      "mean_delta": -4.4594606483587995,
+      "paired_se": 0.6010531023319723,
+      "t": -7.419412080312899
+    }
+  ]
+}

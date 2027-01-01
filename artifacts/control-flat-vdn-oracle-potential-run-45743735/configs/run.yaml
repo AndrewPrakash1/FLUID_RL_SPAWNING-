@@ -1,0 +1,79 @@
+# SECA-2 fair-shaping control (fresh-eyes review msg_bb0295ad): flat VDN
+# (SPAWN stays in its Q / argmax / next-state max; no separate spawn head or
+# team critic) trained with the identical oracle population potential
+# Phi = [0,0,0,13.75,27.5,41.25,46.79] applied directly to the team reward:
+#   r' = r + gamma*(1-done)*Phi(n') - Phi(n)
+# This isolates whether SECA-2's gain comes from the oracle-shaped reward
+# alone or from the separate spawn head + centralized team critic.
+# Same 12-prey/cap6 economy, 1M steps, seed 0, deterministic 128-seed dev bank
+# (base 20270101); held-out bank base 20270201. Evaluation uses the true
+# unshaped env return.
+run_name: seca2_control_flat_vdn_oracle_potential_12_cap6
+seed: 0
+device: cuda
+
+total_env_steps: 1000000
+log_interval_env_steps: 2048
+eval_interval_env_steps: 50000
+eval_episodes: 20
+eval_bank_size: 128
+eval_bank_seed: 20270101
+checkpoint_interval_env_steps: 100000
+
+env:
+  name: predator_prey
+  n_envs: 64
+  n_eval_envs: 16
+  population_explore: true
+  grid: 11
+  n_agents: 2
+  n_preys: 12
+  max_agents: 6
+  agent_view_mask: 7
+  stack_obs: 4
+  easy_capture: 0
+  penalty: 0.0
+  prey_capture_reward: 5.0
+  spawn_cost: -10.0
+  step_cost: -0.01
+  max_steps: 100
+  scaled_reward: true
+  divide_spawn_cost: true
+  seed: 0
+
+algo:
+  gamma: 0.99
+  lr: 0.001
+  lr_min: 0.0001
+  hidden: 128
+  dueling: true
+  layer_norm: true
+  buffer_size: 50000
+  batch_size: 512
+  learning_starts: 2048
+  updates_per_iter: 4
+  target_update_interval: 200
+  grad_clip: 1.0
+  eps_start: 1.0
+  eps_final: 0.1
+  eps_decay_env_steps: 100000
+  eps_spawn_max: 0.05
+  eps_spawn_ramp_env_steps: 800000
+  spawn_action: 5
+  allow_spawn: true
+
+  # --- Fair-shaping control: flat VDN + oracle potential, NO spawn head ---
+  spawn_head: false
+  spawn_head_lr: 0.001
+  spawn_head_hidden: 64
+  spawn_entropy: 0.02
+  spawn_init_bias: -3.0          # p(spawn) ~ 0.047 per active slot-step
+  spawn_explore_max: 0.04        # mixture floor with Uniform{0,1}
+  spawn_explore_min: 0.01
+  spawn_explore_decay_env_steps: 500000
+  spawn_warmup_env_steps: 100000  # critic warm-up, actor frozen
+  # Population potential Phi(n), n=0..6 (index = active agents). Oracle value
+  # from the budget sweep (net marginals B0->B1 -3.65, B1->B2 +8.23,
+  # B2->B3 +6.67, B3->B4 -4.46): applied directly to the flat VDN team reward
+  # in this control (trainer shapes rewards_for_learn; eval uses true return).
+  spawn_potential: [0.0, 0.0, 0.0, 13.75, 27.5, 41.25, 46.79]

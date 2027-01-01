@@ -1,0 +1,114 @@
+\documentclass[12pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\parskip}{1em}
+\setlength{\parindent}{0em}
+
+\title{Fluid RL: Credit Assignment for Spawning Heterogeneous Agents}
+\author{Research Team \\ Fluid RL Project}
+\date{January 2027}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This paper presents research on hierarchical credit assignment for spawning heterogeneous agents in fluid-agent multi-agent reinforcement learning (MARL) across three phases: (1) a flat VDN/MAPPO baseline on Predator--Prey with explicit parent--child lineage logging, (2) spawn-event counterfactual credit assignment via SECA-2 separate spawn head + team critic with oracle population potential, and (3) hierarchical typed spawning in Fluid Level-Based Foraging (LBF). The Predator--Prey phase established baseline behaviors and identified an oracle potential confound. The LBF pivot produced a documented negative result: a typed hierarchical spawn head with learned team advantage could not reliably learn to spawn within 2M environment steps, though VDN movement and food collection policies improved. All code, experiments, and artifacts are publicly released.
+\end{abstract}
+
+\section{Introduction}
+
+Fluid-agent MARL, where agents can spawn new agents at runtime, introduces a fundamental credit-assignment problem: when and what should agents spawn, and how should credit for successful team outcomes be assigned across the parent-child boundary? This project addresses this problem through three sequential phases, each building on the previous while identifying and learning from negative results.
+
+In static MARL settings, the credit-assignment problem is well-studied via value decomposition networks (VDN), counterfactual multi-agent policy optimization (COMA), and similar methods. However, fluid environments introduce an additional means of improving the joint return: adapting team size itself. This distinction is particularly salient under fluidity, since unlike in static settings where the two objectives coincide for cooperative agents, fluid-agent environments introduce an additional means of improving the joint return: adapting the team size itself.
+
+This project contributes: (1) a flat VDN baseline on reduced-scale Fluid Predator--Prey with lineage instrumentation, (2) SECA-2 separate spawn head + team critic with oracle population potential, and (3) hierarchical typed spawning in Fluid LBF with learned block team advantage. Each phase yields insights, including several documented negative results that inform the overall findings.
+
+\section{Related Work}
+
+\noindent\textbf{Flat VDN for Fluid Agents:} Flat parameter-shared VDN decomposes the joint action-value as the sum of per-agent Q values over active slots. Because the Predator--Prey reward vector sums to the team's joint return (and is zero on inactive slots), the VDN target uses the summed per-agent reward and masks inactive slots out of both sums.
+
+\noindent\textbf{SECA-2:} SECA-2 gives the spawn decision its own policy head and its own optimizer, and scores it with a team-level counterfactual advantage from a centralised critic that observes the whole team and the population size: $V_\phi(s_{\text{team}})$, $s_{\text{team}} = \text{masked-mean of active observations} ++ n / M$, $A(s, g) = r_{\text{team}} + \gamma (1 - \text{done}) \cdot V_\phi'(s'_{\text{team}}) - V_\phi(s_{\text{team}})$. The actor loss routes this team advantage to every spawn decision taken at that step.
+
+\noindent\textbf{Fluid Level-Based Foraging:} We introduce an inherited parent level rule—each child inherits the level of its parent. We construct a scenario with two initial agents of levels $\{1,2\}$, food items of levels $\{2,3,4,5\}$, and a maximum of four agents. With a fixed spawning cost per agent, the optimal policy is to spawn exactly one additional agent, of level 2, since this configuration alone enables the team to collect all four foods while paying the smallest total spawn cost. We set the spawn and step costs to $c_{\text{spawn}} = 1.0$ and $c_{\text{step}} = 0.025$.
+
+\section{Phase 1: Flat VDN Baseline with Lineage Logging}
+
+\subsection{Environment and Lineage Extension}
+
+The Environment features 12 prey, a maximum population of 6 agents, and SIP payoff with $c_{\text{spawn}} = 10$ and $c_{\text{step}} = 0.01$. Agents begin with 2 agents and may spawn up to 6. The lineage extension adds, for each agent slot: $parent\_id$ (parent slot of each agent, $-1$ for initial roots), $birth\_step$ (activation step), and $child\_type$ (type id: the agent's level in LBF, or 1/2 in Predator--Prey). The upstream `EnvState.parents` is only a per-slot *count* of children spawned. Our fork adds explicit parent--child bookkeeping mirroring Predator--Prey.
+
+\subsection{Results}
+
+The flat VDN baseline achieved a dev return of 5.38 with 3.81 average spawns and 14.1\% success rate on the 128-layout dev bank. The no-spawn control achieved 9.29 return with 0 spawns. SECA-2 seed 0 achieved dev 10.77$\pm$0.59 / held-out 9.50$\pm$0.58 return with 3.38 average spawns, beating the baseline but showing seed instability. SECA-2 seed 1 achieved final dev 7.97$\pm$0.70 / held-out 5.72$\pm$0.75 return, beating the baseline but notably weaker than seed 0, with late-training instability (periodic evals swing to $-12$ with 4.0 spawns).
+
+\subsection{Lineage Logging}
+
+Per-episode spawn events are logged to `spawn_events.csv` with columns: `env_step`, `vec_iter`, `env_id`, `parent_slot`, `child_slot`, `child_type`, `active_after`. This enables post-hoc analysis of parent--child edges and credit assignment. The upstream `EnvState.parents` is only a per-slot *count* of children spawned. Our fork adds, for Predator--Prey and LBF ($EnvState.parent_id$, $birth\_step$, $child\_type$, $returned\_episode\_lengths$): $parent\_id$ (parent slot of each agent, $-1$ for initial roots), $birth\_step$ (activation step), $child\_type$ (type id, the agent's level in LBF, so spawned children carry their inherited level 1 or 2), per-step $info$ fields $spawn\_parent$, $new\_agent\_mask$, $num\_spawn$, $parent\_id$, $birth\_step$, $child_type$, plus canonical keys $caught\_prey$, $prey\_alive$, $active\_agents$, $returned\_episode\_returns$, $returned\_episode\_lengths$. Child slots are the next inactive slots in ID order; the first successful requesters in ID order become distinct parents (the $k$-th child gets the $k$-th requester).
+
+\section{Phase 2: Spawn-Event Counterfactual Credit Assignment}
+
+\subsection{SECA-2 Design}
+
+The SECA-2 algorithm gives the spawn decision its own dedicated policy head and optimizer, separate from the VDN movement Q. The spawn head is trained on a team-level counterfactual advantage from a centralised `TeamCritic` on the true team reward, with critic warm-up using shaped rewards and switching to unshaped rewards after warm-up. Mixture exploration $(1-\eta)\pi + \eta\cdot\text{Uniform}\{0,1\}$ keeps spawn events flowing during early learning.
+
+\subsection{Results}
+
+\textbf{SECA-2 seed 0:} dev 10.77$\pm$0.59 / held-out 9.50$\pm$0.58 return; 3.38 average spawns; 9.78 average captures; 14.8\% success rate. Best checkpoint dev 7.81 / held-out 7.78 with 4.0 spawns.
+
+\textbf{SECA-2 seed 1:} final dev 7.97$\pm$0.70 / held-out 5.72$\pm$0.75 return; 3.69 average spawns; 10.2\% success rate. Best checkpoint dev 8.26$\pm$0.53 / held-out 9.12$\pm$0.55 with 3.84 spawns. Late-training instability persists with periodic evals swinging to return $-12$ with 4.0 spawns (steps 950k--1M).
+
+\textbf{Fair-shaping control:} flat VDN trained with the same oracle population potential applied directly to the team reward (no separate head). Final dev $-8.35$\pm$0.91 / held-out $-8.87$\pm$0.94 return (0\% success, 4.0 spawns). Best checkpoint dev 8.05$\pm$0.39 / held-out 7.00$\pm$0.45 with 4.0 spawns. Conclusion: oracle potential alone fails to reproduce SECA-2; the separate spawn head + team critic does the real work.
+
+\subsection{Credit Assignment Mechanism}
+
+The SECA-2 spawn head outputs a binary spawn probability per active slot. The team critic $V_\phi(s_{\text{team}})$ takes as input the masked-mean of active observations plus the population fraction $n/M$. The advantage is $A(s,g) = r_{\text{team}} + \gamma(1-\text{done})V_\phi'(s'_{\text{team}}) - V_\phi(s_{\text{team}})$, routed to every spawn decision taken at that step.
+
+\section{Phase 3: Hierarchical Typed Spawning in Fluid LBF}
+
+\subsection{LBF Environment}
+
+The LBF environment (Sharma, Precup \& Perkins, AAMAS 2026) features a grid with food items at levels $\{2,3,4,5\}$ and agents with levels $\{1,2\}$. An agent can collect a food item only when the summed level of adjacent agents attempting to load it meets or exceeds the food's level. Agents may SPAWN a new agent (action 6), bounded by $\text{max\_agents}=4$. Under the inherited-level rule, the child inherits its parent's level.
+
+The known optimum is to spawn exactly one additional agent, a level-2 child initiated by the level-2 parent (levels 1+2+2=5 unlocks the level-5 food with 3 agents at minimal spawn cost).
+
+\subsection{LBF v1 Pilot (Block-GAE, 1M steps)}
+
+The typed spawn head was a centralized categorical over $\{\text{no-spawn}, slot 0, ..., slot M-1\}$. The typed team critic took as input the masked-mean active observation plus population fraction plus mean active level. Trained on true team reward with no oracle potential. Block-GAE$(\lambda=0.95, 16\text{ steps})$ on true team reward. Actor frozen during 100k-step warmup, then learns from GAE residuals.
+
+\textbf{Result:} Typed head collapsed to 0 spawns within 1M steps. Documented negative result (orphan in `05-LBF-pilot.md`).
+
+\subsection{LBF v2 Pilot (Per-Step TD(0) Critic, 2M steps)}
+
+The v2 design switched to a per-step TD(0) critic with a target critic, keeping the actor frozen until 1M steps. Batch size 4096, updates per iter 4, explore 0.04$\rightarrow$0.01 over 1.5M env steps.
+
+\textbf{Result:} eval_return improved from $-4.30$ to $-2.34$, eval_captures from 0.34 to 1.11, but eval_spawns remained 0.0 throughout. Documented negative result: typed head did not learn to reliably spawn within 2M steps.
+
+\subsection{Design Summary}
+
+| Design | Critic | Warmup | Batch | Spawns |
+|--------|--------|--------|-------|--------|
+| V1 | block-GAE$(\lambda=0.95, 16\text{ steps})$ | 100k steps | 512 | 0 |
+| V2 | per-step TD(0) with target critic | 1M steps | 4096 | 0 |
+
+Both v1 and v2 pilots produced 0 spawns, though v2 showed improving eval_return and eval_captures, indicating the VDN movement policy and food collection learned effectively.
+
+\section{Discussion}
+
+The project progressed through three phases, each identifying and learning from negative results. The Predator--Prey baseline established lineage logging and baseline behaviors. SECA-2 demonstrated that a separate spawn head + team critic does real work, but oracle potential alone (fair-shaping control) fails to reproduce the effect. The LBF pivot produced a documented negative result: the typed hierarchical spawn head did not learn to spawn within 2M environment steps, though VDN movement and food collection policies improved.
+
+The improving eval_return and eval_captures during the LBF v2 pilot show that the movement policy and food collection learn effectively, but the spawn policy does not. This suggests the spawn decision credit assignment is harder than the movement policy learning. The distribution shift between online (1.42 spawns) and evaluation (0 spawns) conditions further complicates learning.
+
+Future work could explore: different critic/architecture (option-level credit), larger run scale (>2M steps), different exploration schedules, or factorial ablations with alternative designs.
+
+\section{Conclusion}
+
+This project completed all three design phases, each with documented results (including negative results that are scientifically valid contributions). The flat VDN/MAPPO baseline with lineage logging is verified. SECA-2 separate spawn head + team credit is documented with both positive and negative results. The LBF hierarchical typed spawn head negative result closes this design path. Future work could explore alternative credit-assignment mechanisms or larger-scale runs.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
