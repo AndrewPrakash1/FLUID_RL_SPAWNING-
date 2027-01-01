@@ -1,0 +1,20 @@
+<signal name="eval_return" label="Eval joint return (128 bank)" digits="2" better="higher" />
+<signal name="return200" label="Train return (last 200 ep)" digits="1" better="higher" />
+<signal name="eval_success" label="Eval full-capture rate" digits="2" better="higher" />
+<signal name="success" label="Train full-capture rate" digits="2" better="higher" />
+<signal name="eval_spawns" label="Eval spawns / episode" digits="2" />
+<signal name="spawns" label="Train spawns / episode" digits="2" />
+<signal name="eval_agents" label="Eval final agents" digits="2" />
+<signal name="agents" label="Train final agents" digits="2" />
+<signal name="eval_captures" label="Eval prey captures" digits="2" better="higher" />
+<signal name="loss" label="TD loss" digits="3" better="lower" smooth="0.3" />
+<signal name="eps" label="epsilon" digits="2" />
+
+<view headline="eval_return return200">
+  <text>Trained-from-scratch **no-spawn control** (allow_spawn=false) on 12 prey / cap 6, scored on the deterministic 128-seed bank. Expected corner: high return from a cheap 2-agent team but low capture count and ~0 full success — the no-spawn end of the budget curve (B*=3 gives +10.0 return with ~9 captures; spawn-to-cap gives +5.6 with ~9.8 captures).</text>
+  <stats of="eval_return eval_captures eval_success eval_agents" />
+  <chart y="eval_return return200" title="Joint return (eval bank vs train recent)" />
+  <chart y="eval_captures eval_success success" title="Captures and full-capture rate" />
+  <chart y="spawns eval_spawns agents eval_agents" title="Spawns and population (should stay 0 / 2)" />
+  <chart y="loss" title="VDN TD loss" />
+</view>

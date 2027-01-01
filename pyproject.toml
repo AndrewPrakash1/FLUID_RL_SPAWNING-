@@ -1,0 +1,33 @@
+[project]
+name = "fluid-rl"
+version = "0.1.0"
+description = "Hierarchical credit assignment and heterogeneous spawning in fluid-agent MARL"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    # Official fluid-envs runtime (vendored under ./fluid_envs, upstream commit 6f0ac76).
+    "jax>=0.4.30",
+    "flax>=0.8",
+    "chex>=0.1.85",
+    "numpy>=1.24",
+    "pillow>=10.0",
+    "matplotlib>=3.7",
+    # Our trainers are PyTorch; the JAX env is stepped through a vectorized wrapper.
+    "torch>=2.3",
+    "pyyaml>=6.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+]
+
+# This is a run-from-source research repo: `python -m fluid_rl...` works from the
+# repo root without installing the project itself.
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+pythonpath = ["."]

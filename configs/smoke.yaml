@@ -1,0 +1,49 @@
+# Fast integration smoke test (not an experiment result). Run directly:
+#   uv run python -m fluid_rl.scripts.train --config configs/smoke.yaml
+run_name: smoke
+seed: 0
+device: cpu
+total_env_steps: 2048
+log_interval_env_steps: 512
+eval_interval_env_steps: 1024
+eval_episodes: 4
+checkpoint_interval_env_steps: 1000000
+
+env:
+  name: predator_prey
+  n_envs: 8
+  n_eval_envs: 4
+  population_explore: true
+  grid: 7
+  n_agents: 2
+  n_preys: 3
+  max_agents: 4
+  agent_view_mask: 5
+  stack_obs: 1
+  easy_capture: 0
+  prey_capture_reward: 5.0
+  spawn_cost: -1.0
+  step_cost: 0.0
+  max_steps: 50
+  scaled_reward: true
+  divide_spawn_cost: true
+  seed: 0
+
+algo:
+  gamma: 0.99
+  lr: 0.001
+  hidden: 64
+  dueling: true
+  layer_norm: true
+  buffer_size: 2000
+  batch_size: 64
+  learning_starts: 128
+  updates_per_iter: 1
+  target_update_interval: 50
+  grad_clip: 1.0
+  eps_start: 1.0
+  eps_final: 0.1
+  eps_decay_env_steps: 500
+  eps_spawn_max: 0.1
+  eps_spawn_ramp_env_steps: 1000
+  spawn_action: 5

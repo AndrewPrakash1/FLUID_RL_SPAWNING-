@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Training outputs (live in the run directory / artifacts, not git)
+checkpoints/
+outputs/
+runs/
+*.pt
+*.pth
+metrics.jsonl
+metrics_summary.json
+spawn_events.csv
+events.jsonl
+eval_summary.json
+
+# OS / editor
+.DS_Store
