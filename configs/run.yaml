@@ -70,3 +70,9 @@ algo:
   spawn_explore_min: 0.01
   spawn_explore_decay_env_steps: 500000
   spawn_warmup_env_steps: 100000  # critic warm-up, actor frozen
+  # Population potential Phi(n), n=0..6 (index = active agents). Amortises
+  # the budget-oracle block value: net marginals B0->B1 -3.65, B1->B2 +8.23,
+  # B2->B3 +6.67, B3->B4 -4.46. Block 2->5 = +11.25 = 3 x +3.75; the 4th
+  # spawn gives back 1.22 -> -4.46. With spawn cost -10, immediate shaped
+  # team reward is gamma*3.75 (~+3.71) for spawns 1-3 and ~-4.54 for the 4th.
+  spawn_potential: [0.0, 0.0, 0.0, 13.75, 27.5, 41.25, 46.79]

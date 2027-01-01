@@ -97,6 +97,13 @@ class AlgoConfig:
     spawn_explore_decay_env_steps: int = 500_000
     # Critic-only warm-up: actor frozen while V_team learns population value.
     spawn_warmup_env_steps: int = 100_000
+    # Population potential Phi(n) for team-credit shaping of the spawn head's
+    # team reward: r' = r + gamma*(1-done)*Phi(n') - Phi(n). Empty = off.
+    # Values for the 12-prey/cap6 economy amortise the counterfactual block
+    # value of the optimal expansion (2->5 agents, net +11.25) as +3.75 per
+    # spawn and give the 4th spawn its negative marginal (-4.46):
+    # immediate shaped spawn reward = -10 + DeltaPhi = +3.75 (x3), -4.46.
+    spawn_potential: list = field(default_factory=list)
 
 
 @dataclass

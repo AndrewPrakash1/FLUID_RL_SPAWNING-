@@ -70,6 +70,33 @@ def pop_fraction(mask: torch.Tensor) -> torch.Tensor:
     return mask.sum(dim=-1) / float(mask.shape[-1])
 
 
+def shaped_team_reward(
+    r_team: torch.Tensor,
+    mask_t: torch.Tensor,
+    next_mask_t: torch.Tensor,
+    done_t: torch.Tensor,
+    potential,
+    gamma: float,
+) -> torch.Tensor:
+    """Potential-based team shaping r' = r + gamma*(1-done)*Phi(n') - Phi(n).
+
+    ``potential`` (list indexable by agent count n) is a population potential
+    amortising the block value of expansion.  Because it is potential-based on
+    all non-terminal transitions and the next-state term is zeroed at
+    termination (Phi(terminal) = 0), the episode objective is unchanged up to
+    the constant -Phi(n_0): the optimal policy is preserved.
+    """
+    if not potential:
+        return r_team
+    phi = torch.as_tensor(potential, dtype=r_team.dtype, device=r_team.device)
+    hi = len(potential) - 1
+    n_t = mask_t.sum(dim=-1).long().clamp(0, hi)
+    n_next = next_mask_t.sum(dim=-1).long().clamp(0, hi)
+    return (r_team
+            + gamma * (1.0 - done_t) * phi[n_next]
+            - phi[n_t])
+
+
 class TeamCritic(nn.Module):
     """Centralised team value V_phi(s_team) predicting remaining joint return.
 
@@ -222,9 +249,13 @@ class SpawnController:
             np.array(done, dtype=np.float32, copy=True), device=self.device)
         nobs_t, nmask_t = self._tensors(next_obs, next_mask)
 
+        r_team_shaped = shaped_team_reward(
+            r_team, mask_t, nmask_t, done_t,
+            getattr(cfg, "spawn_potential", None), cfg.gamma)
+
         with torch.no_grad():
             v_next = self.target_critic(nobs_t, nmask_t)
-            td_target = r_team + cfg.gamma * (1.0 - done_t) * v_next
+            td_target = r_team_shaped + cfg.gamma * (1.0 - done_t) * v_next
 
         advantage = (td_target - cache["value"]).detach()
         actor_loss = (
@@ -264,6 +295,7 @@ class SpawnController:
             "spawn_head/actor_loss": float(actor_loss.item()),
             "spawn_head/critic_loss": float(critic_loss.item()),
             "spawn_head/target": float(td_target.mean().item()),
+            "spawn_head/reward_shaped": float(r_team_shaped.mean().item()),
         }
 
     # ------------------------------------------------------------------ #

@@ -3,7 +3,7 @@
 import numpy as np
 import torch
 
-from fluid_rl.algos.spawn_head import SpawnController
+from fluid_rl.algos.spawn_head import SpawnController, shaped_team_reward
 from fluid_rl.algos.vdn import VDNAgent
 from fluid_rl.config import AlgoConfig, EnvConfig
 from fluid_rl.envs.fluid_vec_env import build_predator_prey
@@ -54,6 +54,33 @@ def test_controller_act_masks_inactive_and_updates():
         assert k in metrics and np.isfinite(metrics[k])
     after = list(ctrl.actor.parameters())
     assert any(not torch.equal(a, b_) for a, b_ in zip(before, after))
+
+
+def test_potential_shaping_amortises_block_value():
+    phi = [0.0, 0.0, 0.0, 13.75, 27.5, 41.25, 46.79]
+    gamma = 0.99
+    m = 6
+    mask = torch.zeros(1, m)
+    mask[0, :2] = 1.0
+    r = torch.tensor([-10.0])
+    done = torch.zeros(1)
+    shaped = []
+    for n in (2, 3, 4, 5):
+        pm = torch.zeros(1, m)
+        pm[0, :n] = 1.0
+        nm = torch.zeros(1, m)
+        nm[0, :n + 1] = 1.0
+        shaped.append(float(shaped_team_reward(
+            r, pm, nm, done, phi, gamma).item()))
+    # Spawns 1-3 positive (~+3.6 net), 4th negative (~-4.5 net).
+    assert all(v > 3.0 for v in shaped[:3]), shaped
+    assert shaped[3] < -4.0, shaped
+    # Terminal transition: next-state potential is zeroed -> unshaped.
+    out_done = shaped_team_reward(r, mask, torch.ones(1, m), torch.ones(1),
+                                  phi, gamma)
+    assert torch.allclose(out_done, r)
+    # Empty potential = identity.
+    assert torch.allclose(shaped_team_reward(r, mask, mask, done, [], gamma), r)
 
 
 def test_exploration_floor_and_critic_warmup():
