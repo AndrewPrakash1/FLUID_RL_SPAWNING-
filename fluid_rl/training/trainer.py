@@ -312,14 +312,13 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
         spawn_parent = info["spawn_parent"]
         child_type = info["child_type"]
         active_after = info["active_agents"]
-        for env_i in range(b):
-            for slot in range(m):
-                if new_mask[env_i, slot] > 0.5:
-                    event_writer.writerow([
-                        env_step + b, vec_iter, env_i,
-                        int(spawn_parent[env_i, slot]), slot,
-                        int(child_type[env_i, slot]),
-                        float(active_after[env_i])])
+        spawn_rows, spawn_slots = np.nonzero(new_mask > 0.5)
+        for env_i, slot in zip(spawn_rows.tolist(), spawn_slots.tolist()):
+            event_writer.writerow([
+                env_step + b, vec_iter, env_i,
+                int(spawn_parent[env_i, slot]), slot,
+                int(child_type[env_i, slot]),
+                float(active_after[env_i])])
         ep_spawn += new_mask.sum(axis=1)
         ep_caught += info["caught_prey"]
         ep_type2 += ((new_mask > 0.5) & (child_type >= 1.5)).sum(axis=1)

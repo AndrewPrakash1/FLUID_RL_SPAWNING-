@@ -458,11 +458,15 @@ class TypedSpawnController:
             obs_dim, max_agents, cfg.spawn_head_hidden,
             cfg.spawn_init_bias).to(device)
         self.critic = TypedTeamCritic(obs_dim, cfg.spawn_head_hidden).to(device)
+        self.target_critic = copy.deepcopy(self.critic)
+        for p in self.target_critic.parameters():
+            p.requires_grad_(False)
         self.actor_optim = torch.optim.Adam(
             self.actor.parameters(), lr=cfg.spawn_head_lr)
         self.critic_optim = torch.optim.Adam(
             self.critic.parameters(), lr=cfg.spawn_head_lr)
         self.update_count = 0
+        self.critic_update_count = 0
         self._pending: Optional[Dict[str, object]] = None
         self._buf: list = []
 
@@ -528,21 +532,51 @@ class TypedSpawnController:
     def observe(self, rewards: np.ndarray, next_obs: np.ndarray,
                 next_mask: np.ndarray, done: np.ndarray, info: Optional[Dict],
                 train_actor: bool = True) -> Dict[str, float]:
-        """Record one on-policy step; run the block update at block end."""
+        """Record one on-policy step; train the critic every step.
+
+        The critic is updated with a 1-step TD(0) regression on the true team
+        reward at every vectorised environment step (using a target critic for
+        the bootstrap), so it gets one gradient step per vector step instead
+        of one per block.  That keeps V(s_team) reasonably accurate while the
+        actor is frozen in warm-up.  The actor is updated only when a block of
+        ``spawn_block_steps`` steps is complete, with GAE(lambda) computed from
+        the critic values stored alongside each step.
+        """
         if self._pending is None:
             return {}
         pending = self._pending
         self._pending = None
-        mask = pending["mask"]                              # (B,M) cpu
-        rew_t = torch.as_tensor(
-            np.array(rewards, dtype=np.float32, copy=True), device="cpu")
-        r_team = (rew_t * mask).sum(dim=-1)                 # (B,) true team reward
+        cfg = self.cfg
+        mask_cpu = pending["mask"]                          # (B,M) cpu
+        r_team = torch.as_tensor(
+            np.array(rewards, dtype=np.float32, copy=True),
+            device=self.device)
+        r_team = (r_team * mask_cpu.to(self.device)).sum(dim=-1)
         done_t = torch.as_tensor(
-            np.array(done, dtype=np.float32, copy=True), device="cpu")
+            np.array(done, dtype=np.float32, copy=True), device=self.device)
         nobs = torch.as_tensor(
-            np.array(next_obs, dtype=np.float32, copy=True))
+            np.array(next_obs, dtype=np.float32, copy=True), device=self.device)
         nmask = torch.as_tensor(
-            np.array(next_mask, dtype=np.float32, copy=True))
+            np.array(next_mask, dtype=np.float32, copy=True), device=self.device)
+        obs_t = pending["obs"].to(self.device)
+        mask_t = mask_cpu.to(self.device)
+        lv_t = self._levels(obs_t)
+        nlv_t = self._levels(nobs)
+
+        # ---- per-step critic update (TD(0) on true team reward) ----------
+        v = self.critic(obs_t, mask_t, lv_t)
+        with torch.no_grad():
+            v_next = self.target_critic(nobs, nmask, nlv_t)
+            td_target = r_team + cfg.gamma * (1.0 - done_t) * v_next
+        critic_loss = F.mse_loss(v, td_target.detach())
+        self.critic_optim.zero_grad()
+        critic_loss.backward()
+        torch.nn.utils.clip_grad_norm_(self.critic.parameters(), cfg.grad_clip)
+        self.critic_optim.step()
+        self.critic_update_count += 1
+        if self.critic_update_count % max(1, int(cfg.target_update_interval)) == 0:
+            self.target_critic.load_state_dict(self.critic.state_dict())
+
         a = pending["a"]                                    # (B,)
         # Realized lineage: child created (and its type) if a spawn request
         # succeeded this step.
@@ -559,14 +593,20 @@ class TypedSpawnController:
                 realized_type2 = torch.as_tensor(t2)
         self._buf.append({
             "obs": pending["obs"], "mask": pending["mask"],
-            "a": a, "eta": pending["eta"], "reward": r_team,
-            "done": done_t, "next_obs": nobs, "next_mask": nmask,
+            "a": a, "eta": pending["eta"], "reward": r_team.detach().cpu(),
+            "done": done_t.detach().cpu(), "v_s": v.detach().cpu(),
+            "v_next": v_next.detach().cpu(),
             "realized": realized, "realized_type2": realized_type2,
         })
-        if len(self._buf) < int(self.cfg.spawn_block_steps):
-            return {}
+        step_metrics = {
+            "spawn_head/critic_loss": float(critic_loss.item()),
+            "spawn_head/value": float(v.detach().mean().item()),
+        }
+        if len(self._buf) < max(1, int(cfg.spawn_block_steps)):
+            return step_metrics
         out = self._update(train_actor=train_actor)
         self._buf = []
+        out.update(step_metrics)
         return out
 
     # ------------------------------------------------------------------ #
@@ -575,14 +615,14 @@ class TypedSpawnController:
         T = len(self._buf)
         obs = torch.stack([x["obs"] for x in self._buf], dim=0).to(self.device)
         mask = torch.stack([x["mask"] for x in self._buf], dim=0).to(self.device)
-        nobs = torch.stack([x["next_obs"] for x in self._buf], dim=0).to(self.device)
-        nmask = torch.stack([x["next_mask"] for x in self._buf], dim=0).to(self.device)
         a = torch.stack([x["a"] for x in self._buf], dim=0).to(self.device)
         eta_t = torch.as_tensor(
             [float(x["eta"]) for x in self._buf], device=self.device,
             dtype=torch.float32).unsqueeze(-1)
         rew = torch.stack([x["reward"] for x in self._buf], dim=0).to(self.device)
         done = torch.stack([x["done"] for x in self._buf], dim=0).to(self.device)
+        v_s = torch.stack([x["v_s"] for x in self._buf], dim=0).to(self.device)
+        v_next = torch.stack([x["v_next"] for x in self._buf], dim=0).to(self.device)
         realized = torch.stack([x["realized"] for x in self._buf], dim=0).to(self.device)
         realized_t2 = torch.stack(
             [x["realized_type2"] for x in self._buf], dim=0).to(self.device)
@@ -591,10 +631,7 @@ class TypedSpawnController:
         eta_flat = eta_t.expand(T, B).reshape(N, 1)
         obs_f = obs.reshape(N, self.max_agents, self.obs_dim)
         mask_f = mask.reshape(N, self.max_agents)
-        nobs_f = nobs.reshape(N, self.max_agents, self.obs_dim)
-        nmask_f = nmask.reshape(N, self.max_agents)
         lv_f = self._levels(obs_f)
-        nlv_f = self._levels(nobs_f)
         a_f = a.reshape(N)
 
         logits = self.actor(obs_f, mask_f, lv_f)
@@ -606,21 +643,17 @@ class TypedSpawnController:
         logp = p_mix.gather(1, a_f.unsqueeze(1)).squeeze(1).clamp_min(1e-8).log()
         entropy = -(p_pi * p_pi.clamp_min(1e-8).log()).sum(dim=-1)
 
-        v_grad = self.critic(obs_f, mask_f, lv_f).reshape(T, B)
-        with torch.no_grad():
-            v = v_grad.detach()
-            nv = self.critic(nobs_f, nmask_f, nlv_f).reshape(T, B).detach()
-
-        # GAE(lambda) over the block (true team reward, no shaping).
+        # GAE(lambda) over the block using stored per-step critic values
+        # (true team reward, no shaping). v_next[t] = V(s_{t+1}).
         adv = torch.zeros_like(rew)
         lastgaelam = torch.zeros_like(rew[0])
         for t in reversed(range(T)):
-            next_value = nv[t] if t == T - 1 else v[t + 1]
             nonterminal = 1.0 - done[t]
-            delta = rew[t] + cfg.gamma * nonterminal * next_value - v[t]
-            lastgaelam = delta + cfg.gamma * cfg.spawn_gae_lambda * nonterminal * lastgaelam
+            delta = rew[t] + cfg.gamma * nonterminal * v_next[t] - v_s[t]
+            lastgaelam = (
+                delta
+                + cfg.gamma * cfg.spawn_gae_lambda * nonterminal * lastgaelam)
             adv[t] = lastgaelam
-        returns = adv + v
 
         adv_flat = adv.reshape(N)
         if cfg.spawn_adv_normalize:
@@ -628,7 +661,6 @@ class TypedSpawnController:
 
         actor_loss = (-(logp * adv_flat).mean()
                       - cfg.spawn_entropy * entropy.mean())
-        critic_loss = F.mse_loss(v_grad, returns.detach())
 
         if train_actor:
             self.actor_optim.zero_grad()
@@ -636,11 +668,6 @@ class TypedSpawnController:
             torch.nn.utils.clip_grad_norm_(
                 self.actor.parameters(), cfg.grad_clip)
             self.actor_optim.step()
-
-        self.critic_optim.zero_grad()
-        critic_loss.backward()
-        torch.nn.utils.clip_grad_norm_(self.critic.parameters(), cfg.grad_clip)
-        self.critic_optim.step()
 
         self.update_count += 1
 
@@ -677,9 +704,8 @@ class TypedSpawnController:
             "spawn_head/adv_nospawn": adv_nospawn,
             "spawn_head/abs_adv": float(adv_flat.abs().mean().item()),
             "spawn_head/entropy": float(entropy.mean().item()),
-            "spawn_head/value": float(v.mean().item()),
+            "spawn_head/value": float(v_s.mean().item()),
             "spawn_head/actor_loss": float(actor_loss.item()),
-            "spawn_head/critic_loss": float(critic_loss.item()),
         }
 
     # ------------------------------------------------------------------ #
@@ -688,18 +714,25 @@ class TypedSpawnController:
             "typed": True,
             "actor": self.actor.state_dict(),
             "critic": self.critic.state_dict(),
+            "target_critic": self.target_critic.state_dict(),
             "actor_optim": self.actor_optim.state_dict(),
             "critic_optim": self.critic_optim.state_dict(),
             "update_count": self.update_count,
+            "critic_update_count": self.critic_update_count,
         }
 
     def load_state_dict(self, state: Dict[str, object]) -> None:
         self.actor.load_state_dict(state["actor"])
         self.critic.load_state_dict(state["critic"])
+        if "target_critic" in state:
+            self.target_critic.load_state_dict(state["target_critic"])
+        else:
+            self.target_critic.load_state_dict(self.critic.state_dict())
         if "actor_optim" in state:
             self.actor_optim.load_state_dict(state["actor_optim"])
         if "critic_optim" in state:
             self.critic_optim.load_state_dict(state["critic_optim"])
         self.update_count = int(state.get("update_count", 0))
+        self.critic_update_count = int(state.get("critic_update_count", 0))
         self._pending = None
         self._buf = []
