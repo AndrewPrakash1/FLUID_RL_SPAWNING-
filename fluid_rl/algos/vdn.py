@@ -66,18 +66,29 @@ class VDNAgent:
         epsilon: float,
         eps_spawn: float,
         evaluate: bool = False,
+        spawn_override: np.ndarray | None = None,
     ) -> np.ndarray:
-        """Return int actions (B, M). Inactive slots get action 0."""
+        """Return int actions (B, M). Inactive slots get action 0.
+
+        ``spawn_override`` (B, M) in {0,1} is supplied by the SECA-2 spawn
+        head: SPAWN is then removed from Q's action space (movement only),
+        and slots where the override is 1 are set to the spawn action.
+        """
         # np.array(..., copy=True): arrays handed back from JAX can be read-only.
         obs_t = torch.as_tensor(
             np.array(obs, dtype=np.float32, copy=True), device=self.device)
         mask_t = torch.as_tensor(
             np.array(mask, dtype=np.float32, copy=True), device=self.device)
+        override_t = (None if spawn_override is None else torch.as_tensor(
+            np.array(spawn_override, dtype=np.float32, copy=True),
+            device=self.device))
         b, m, _ = obs_t.shape
 
         with torch.no_grad():
             q_values = self.q(obs_t)
-            if not self.cfg.allow_spawn:
+            mask_spawn_from_q = (not self.cfg.allow_spawn) or (
+                override_t is not None)
+            if mask_spawn_from_q:
                 q_values = q_values.clone()
                 q_values[..., self.spawn_action] = -1e9
             greedy = q_values.argmax(dim=-1)
@@ -85,7 +96,7 @@ class VDNAgent:
             if evaluate:
                 actions = greedy
             else:
-                if self.cfg.allow_spawn:
+                if self.cfg.allow_spawn and override_t is None:
                     random_actions = self._spawn_biased_random_actions(
                         b, m, eps_spawn)
                 else:
@@ -101,6 +112,11 @@ class VDNAgent:
                 ) & (mask_t > 0.5)
                 actions = torch.where(use_random, random_actions, greedy)
 
+            if override_t is not None:
+                spawn_t = torch.full_like(actions, self.spawn_action)
+                actions = torch.where(
+                    (override_t > 0.5) & (mask_t > 0.5), spawn_t, actions)
+
             actions = torch.where(mask_t > 0.5, actions,
                                   torch.zeros_like(actions))
         return actions.cpu().numpy().astype(np.int64)
@@ -115,6 +131,11 @@ class VDNAgent:
 
         with torch.no_grad():
             next_q = self.target_q(batch.next_obs)
+            if cfg.spawn_head and cfg.allow_spawn:
+                # SECA-2: spawn is controlled by the separate spawn head, so
+                # the VDN movement bootstrap must not evaluate future spawns.
+                next_q = next_q.clone()
+                next_q[..., self.spawn_action] = -1e9
             next_max = next_q.max(dim=-1).values               # (B,M)
             next_tot = (next_max * batch.next_mask).sum(dim=1)
             reward_tot = (batch.rewards * batch.mask).sum(dim=1)
@@ -141,17 +162,21 @@ class VDNAgent:
         }
 
     # ------------------------------------------------------------------ #
-    def save(self, path: str) -> None:
-        torch.save({
+    def save(self, path: str, extra: Dict | None = None) -> None:
+        payload = {
             "q": self.q.state_dict(),
             "target_q": self.target_q.state_dict(),
             "optim": self.optim.state_dict(),
             "update_count": self.update_count,
-        }, path)
+        }
+        if extra:
+            payload.update(extra)
+        torch.save(payload, path)
 
-    def load(self, path: str) -> None:
+    def load(self, path: str) -> Dict:
         ckpt = torch.load(path, map_location=self.device, weights_only=True)
         self.q.load_state_dict(ckpt["q"])
         self.target_q.load_state_dict(ckpt["target_q"])
         self.optim.load_state_dict(ckpt["optim"])
         self.update_count = ckpt.get("update_count", 0)
+        return ckpt

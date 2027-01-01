@@ -19,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from fluid_rl.algos import VDNAgent
+from fluid_rl.algos import SpawnController, VDNAgent
 from fluid_rl.config import load_config
 from fluid_rl.envs.fluid_vec_env import build_predator_prey
 from fluid_rl.evaluation import evaluate_fixed_bank
@@ -39,13 +39,22 @@ def main() -> None:
     cfg = load_config(args.config)
     env = build_predator_prey(cfg.env)
     agent = VDNAgent(env.obs_dim, env.act_dim, cfg.algo, cfg.device)
-    agent.load(args.checkpoint)
+    ckpt = agent.load(args.checkpoint)
     if args.no_spawn:
         agent.cfg.allow_spawn = False
 
+    controller = None
+    if cfg.algo.spawn_head and cfg.algo.allow_spawn:
+        if "spawn_head" not in ckpt:
+            raise SystemExit(
+                "config has algo.spawn_head=true but checkpoint has no "
+                "spawn_head state")
+        controller = SpawnController(env.obs_dim, cfg.algo, cfg.device)
+        controller.load_state_dict(ckpt["spawn_head"])
+
     result = evaluate_fixed_bank(
         agent, cfg.env, n_episodes=args.episodes, seed_base=args.seed_base,
-        return_episodes=True)
+        return_episodes=True, controller=controller)
 
     summary = {k: v for k, v in result.items() if k != "episodes"}
     print(json.dumps(summary, indent=2))

@@ -1,9 +1,12 @@
-# Trained no-spawn CONTROL for the SECA-2 round.
-# Flat parameter-shared VDN trained from scratch with the SPAWN action masked
-# in BOTH greedy and random action selection (algo.allow_spawn=false).
-# Economy matches the verified interior-optimum testbed: 12 prey / cap 6.
-# Evaluation is the deterministic 128-seed fixed bank.
-run_name: control_nospawn_12_cap6
+# SECA-2: separate team-level spawn/stop head + centralized team critic.
+# Target: the verified interior optimum of the 12-prey / cap-6 economy
+# (paired 128-layout budget sweep: B*=3 spawns / 5 agents gives +10.03 return;
+# spawn-to-cap B=4 gives +5.57; trained no-spawn gives +9.29 with 2.3 captures).
+# Movement stays with flat VDN (SPAWN masked out of its argmax/bootstrap);
+# spawn decisions come from SpawnActor trained by the team TD advantage from
+# TeamCritic with its own optimizers. Evaluated on the deterministic 128-seed
+# dev bank (seed base 20270101); held-out test bank uses a disjoint seed base.
+run_name: seca2_team_spawn_head_12_cap6
 seed: 0
 device: cpu
 
@@ -12,7 +15,8 @@ log_interval_env_steps: 2048
 eval_interval_env_steps: 50000
 eval_episodes: 20
 eval_bank_size: 128
-checkpoint_interval_env_steps: 250000
+eval_bank_seed: 20270101
+checkpoint_interval_env_steps: 100000
 
 env:
   name: predator_prey
@@ -52,6 +56,13 @@ algo:
   eps_final: 0.1
   eps_decay_env_steps: 100000
   eps_spawn_max: 0.05
-  eps_spawn_ramp_env_steps: 600000
+  eps_spawn_ramp_env_steps: 800000
   spawn_action: 5
-  allow_spawn: false
+  allow_spawn: true
+
+  # --- SECA-2 spawn head / team critic ---
+  spawn_head: true
+  spawn_head_lr: 0.001
+  spawn_head_hidden: 64
+  spawn_entropy: 0.01
+  spawn_init_bias: -1.0

@@ -20,7 +20,7 @@ from typing import Dict, List, Optional
 import numpy as np
 import torch
 
-from ..algos import ReplayBuffer, VDNAgent
+from ..algos import ReplayBuffer, VDNAgent, SpawnController
 from ..config import TrainConfig
 from ..envs import FluidVecEnv
 from ..envs.fluid_vec_env import build_predator_prey
@@ -172,6 +172,17 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
         cfg.algo.buffer_size, train_env.max_agents, train_env.obs_dim,
         seed=cfg.seed)
 
+    # SECA-2: separate spawn head + centralized team critic (own optimizers).
+    controller = (
+        SpawnController(train_env.obs_dim, cfg.algo, device)
+        if (cfg.algo.spawn_head and cfg.algo.allow_spawn) else None
+    )
+
+    def _save_checkpoint(name: str) -> None:
+        extra = ({"spawn_head": controller.state_dict()}
+                 if controller is not None else None)
+        agent.save(os.path.join("checkpoints", name), extra=extra)
+
     # ---- output files ---------------------------------------------------- #
     metrics_path = "metrics.jsonl"
     events_path = "spawn_events.csv"
@@ -210,6 +221,8 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
     q_sum = 0.0
     rew_sum = 0.0
     upd_count = 0
+    ctrl_sums: Dict[str, float] = {}
+    ctrl_count = 0
 
     env_step = 0
     vec_iter = 0
@@ -217,18 +230,33 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
     last_eval_step = 0
     last_ckpt_step = 0
     last_eval: Dict[str, float] = {}
+    best_eval_return = float("-inf")
+    best_eval_step = 0
 
     print(f"[fluid-rl] start: obs_dim={train_env.obs_dim} "
           f"act_dim={train_env.act_dim} max_agents={m} n_envs={b} "
-          f"total_env_steps={cfg.total_env_steps} device={device}", flush=True)
+          f"total_env_steps={cfg.total_env_steps} device={device} "
+          f"spawn_head={controller is not None}", flush=True)
 
     while env_step < cfg.total_env_steps:
         eps = epsilon_at(env_step, cfg)
         eps_spawn = spawn_epsilon_at(env_step, cfg)
         current_lr = learning_rate_at(env_step, cfg)
         agent.set_learning_rate(current_lr)
-        actions = agent.select_actions(obs, mask, eps, eps_spawn)
+        if controller is not None:
+            spawn_g = controller.act(obs, mask)
+            actions = agent.select_actions(
+                obs, mask, eps, eps_spawn, spawn_override=spawn_g)
+        else:
+            actions = agent.select_actions(obs, mask, eps, eps_spawn)
         next_obs, next_mask, rewards, dones, info = train_env.step(actions)
+
+        if controller is not None:
+            ctrl_metrics = controller.update(
+                rewards, next_obs, next_mask, dones)
+            for k, v in ctrl_metrics.items():
+                ctrl_sums[k] = ctrl_sums.get(k, 0.0) + v
+            ctrl_count += 1
 
         # --- spawn event log + per-episode accumulators ------------------ #
         new_mask = info["new_agent_mask"]
@@ -306,6 +334,9 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
                 "episode/success_rate": _mean(win_success),
                 "episode/return_all_mean": _mean(all_returns[-200:]),
             }
+            if ctrl_count > 0:
+                for k, v in ctrl_sums.items():
+                    record[k] = v / ctrl_count
             record.update({f"eval/{k}": v for k, v in last_eval.items()})
             metrics_fh.write(json.dumps(record) + "\n")
             metrics_fh.flush()
@@ -320,6 +351,13 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
                 "loss": _num(record["train/loss"]),
                 "eps": _num(eps),
             }
+            if ctrl_count > 0:
+                orx_metrics["spawn_p"] = _num(
+                    record.get("spawn_head/p_spawn"))
+                orx_metrics["spawn_adv"] = _num(
+                    record.get("spawn_head/adv"))
+                orx_metrics["spawn_critic_loss"] = _num(
+                    record.get("spawn_head/critic_loss"))
             if last_eval:
                 orx_metrics.update({
                     "eval_return": _num(last_eval.get("return_mean")),
@@ -348,12 +386,15 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
             win_finals.clear(); win_captures.clear(); win_success.clear()
             loss_sum = q_sum = rew_sum = 0.0
             upd_count = 0
+            ctrl_sums.clear(); ctrl_count = 0
             last_log_step = env_step
 
         # --- periodic evaluation ----------------------------------------- #
         if env_step - last_eval_step >= cfg.eval_interval_env_steps:
             last_eval = evaluate_fixed_bank(
-                agent, cfg.env, cfg.eval_bank_size, env=eval_env)
+                agent, cfg.env, cfg.eval_bank_size,
+                seed_base=cfg.eval_bank_seed, env=eval_env,
+                controller=controller)
             print(f"[eval @ {env_step}] " + " ".join(
                 f"{k}={v:.3f}" for k, v in last_eval.items()
                 if k != "n_episodes"), flush=True)
@@ -363,17 +404,25 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
                      eval_agents=_num(last_eval.get("final_agents_mean")),
                      eval_success=_num(last_eval.get("success_rate")),
                      eval_captures=_num(last_eval.get("captures_mean")))
+            # Retain the best dev-bank checkpoint (review #2: the best
+            # checkpoint is often not the final one).
+            cur_eval_ret = float(last_eval.get("return_mean", float("nan")))
+            if math.isfinite(cur_eval_ret) and cur_eval_ret > best_eval_return:
+                best_eval_return = cur_eval_ret
+                best_eval_step = env_step
+                _save_checkpoint("best.pt")
             last_eval_step = env_step
 
         # --- checkpoint --------------------------------------------------- #
         if env_step - last_ckpt_step >= cfg.checkpoint_interval_env_steps:
-            agent.save(os.path.join("checkpoints", f"ckpt_{env_step}.pt"))
-            agent.save(os.path.join("checkpoints", "latest.pt"))
+            _save_checkpoint(f"ckpt_{env_step}.pt")
+            _save_checkpoint("latest.pt")
             last_ckpt_step = env_step
 
     # ---- final evaluation + summary ------------------------------------ #
     final_eval = evaluate_fixed_bank(
-        agent, cfg.env, cfg.eval_bank_size, env=eval_env)
+        agent, cfg.env, cfg.eval_bank_size,
+        seed_base=cfg.eval_bank_seed, env=eval_env, controller=controller)
     run.phase("final_eval", total=int(final_eval["n_episodes"]), unit="episodes")
     run.step(cfg.total_env_steps, **{
         f"final_{k}": v for k, v in final_eval.items()
@@ -387,10 +436,12 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
     except Exception:
         pass
 
-    agent.save(os.path.join("checkpoints", "final.pt"))
+    _save_checkpoint("final.pt")
     summary = {
         "config": json.loads(json.dumps(cfg, default=lambda o: getattr(o, "__dict__", str(o)))),
         "final_eval": final_eval,
+        "best_eval": {"return_mean": best_eval_return,
+                      "env_step": best_eval_step},
         "n_completed_episodes": len(all_returns),
         "mean_return_all": _mean(all_returns),
     }

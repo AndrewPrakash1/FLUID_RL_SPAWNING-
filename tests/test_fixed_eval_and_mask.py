@@ -31,8 +31,10 @@ def test_fixed_bank_is_deterministic_across_calls():
     env = build_predator_prey(env_cfg)
     agent = _agent(env.obs_dim, env.act_dim)
 
-    r1 = evaluate_fixed_bank(agent, env_cfg, n_episodes=6, seed_base=42)
-    r2 = evaluate_fixed_bank(agent, env_cfg, n_episodes=6, seed_base=42)
+    r1 = evaluate_fixed_bank(agent, env_cfg, n_episodes=6, seed_base=42,
+                             return_episodes=True)
+    r2 = evaluate_fixed_bank(agent, env_cfg, n_episodes=6, seed_base=42,
+                             return_episodes=True)
 
     assert r1["n_episodes"] == 6
     assert np.isfinite(r1["return_mean"])
@@ -46,8 +48,10 @@ def test_different_bank_seed_changes_layouts():
     from fluid_rl.envs.fluid_vec_env import build_predator_prey
     env = build_predator_prey(env_cfg)
     agent = _agent(env.obs_dim, env.act_dim)
-    r1 = evaluate_fixed_bank(agent, env_cfg, 8, seed_base=1)
-    r2 = evaluate_fixed_bank(agent, env_cfg, 8, seed_base=2)
+    r1 = evaluate_fixed_bank(agent, env_cfg, 8, seed_base=1,
+                             return_episodes=True)
+    r2 = evaluate_fixed_bank(agent, env_cfg, 8, seed_base=2,
+                             return_episodes=True)
     # Random untrained policy + different layouts should not be identical.
     assert [e["return"] for e in r1["episodes"]] != \
            [e["return"] for e in r2["episodes"]]

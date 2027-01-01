@@ -77,6 +77,16 @@ class AlgoConfig:
     # properly trained no-spawn control, not an accidental credit policy.
     allow_spawn: bool = True
 
+    # --- SECA-2: separate team-level spawn head + centralized team critic ---
+    # When True, SPAWN leaves the VDN action space (masked out of its argmax
+    # and bootstrap) and is controlled by SpawnActor trained with the team TD
+    # advantage from TeamCritic; separate optimizers for actor/critic/VDN.
+    spawn_head: bool = False
+    spawn_head_lr: float = 1e-3
+    spawn_head_hidden: int = 64
+    spawn_entropy: float = 0.01
+    spawn_init_bias: float = -1.0
+
 
 @dataclass
 class TrainConfig:
@@ -87,6 +97,9 @@ class TrainConfig:
     eval_episodes: int = 20
     # Deterministic fixed-seed bank used for every checkpoint/run comparison.
     eval_bank_size: int = 32
+    # Seed base of the evaluation bank (dev bank during training; use a
+    # disjoint seed base for held-out test scoring of final checkpoints).
+    eval_bank_seed: int = 20270101
     checkpoint_interval_env_steps: int = 100_000
     seed: int = 0
     device: str = "cpu"

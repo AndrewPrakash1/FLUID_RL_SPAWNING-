@@ -47,6 +47,7 @@ def evaluate_fixed_bank(
     seed_base: int = DEFAULT_BANK_SEED,
     env=None,
     return_episodes: bool = False,
+    controller=None,
 ) -> Dict[str, object]:
     """Greedy evaluation on a fixed bank of layouts.
 
@@ -69,8 +70,14 @@ def evaluate_fixed_bank(
     records: List[Optional[dict]] = [None] * k
 
     for t in range(env.max_steps):
-        actions = agent.select_actions(
-            np.asarray(obs), np.asarray(mask), 0.0, 0.0, evaluate=True)
+        if controller is not None:
+            g = controller.act(np.asarray(obs), np.asarray(mask), evaluate=True)
+            actions = agent.select_actions(
+                np.asarray(obs), np.asarray(mask), 0.0, 0.0, evaluate=True,
+                spawn_override=g)
+        else:
+            actions = agent.select_actions(
+                np.asarray(obs), np.asarray(mask), 0.0, 0.0, evaluate=True)
 
         # Deterministic per-(episode, step) keys from the fixed reset keys.
         step_keys = jax.vmap(jax.random.fold_in, in_axes=(0, None))(
