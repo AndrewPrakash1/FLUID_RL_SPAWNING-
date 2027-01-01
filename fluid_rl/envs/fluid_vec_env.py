@@ -21,6 +21,34 @@ from fluid_envs import PredatorPrey
 from ..config import EnvConfig
 
 
+def build_predator_prey(cfg: EnvConfig) -> PredatorPrey:
+    """Construct the single-agent (unbatched) JAX Predator-Prey env.
+
+    Shared by the vectorized training wrapper and the deterministic eval bank
+    so train/eval always use identical dynamics and constructor settings.
+    """
+    if cfg.name != "predator_prey":
+        raise NotImplementedError(
+            f"Only predator_prey is wired so far, got {cfg.name!r}")
+    return PredatorPrey(
+        grid=cfg.grid,
+        n_agents=cfg.n_agents,
+        n_preys=cfg.n_preys,
+        max_agents=cfg.max_agents,
+        agent_view_mask=cfg.agent_view_mask,
+        stack_obs=cfg.stack_obs,
+        easy_capture=cfg.easy_capture,
+        penalty=cfg.penalty,
+        prey_capture_reward=cfg.prey_capture_reward,
+        spawn_cost=cfg.spawn_cost,
+        step_cost=cfg.step_cost,
+        max_steps=cfg.max_steps,
+        scaled_reward=cfg.scaled_reward,
+        divide_spawn_cost=cfg.divide_spawn_cost,
+        VarA=True,
+    )
+
+
 class FluidVecEnv:
     """Batched fluid Predator-Prey with auto-reset, exposing numpy arrays."""
 
@@ -40,23 +68,7 @@ class FluidVecEnv:
             cfg.population_explore if population_explore is None
             else population_explore)
 
-        self.env = PredatorPrey(
-            grid=cfg.grid,
-            n_agents=cfg.n_agents,
-            n_preys=cfg.n_preys,
-            max_agents=cfg.max_agents,
-            agent_view_mask=cfg.agent_view_mask,
-            stack_obs=cfg.stack_obs,
-            easy_capture=cfg.easy_capture,
-            penalty=cfg.penalty,
-            prey_capture_reward=cfg.prey_capture_reward,
-            spawn_cost=cfg.spawn_cost,
-            step_cost=cfg.step_cost,
-            max_steps=cfg.max_steps,
-            scaled_reward=cfg.scaled_reward,
-            divide_spawn_cost=cfg.divide_spawn_cost,
-            VarA=True,
-        )
+        self.env = build_predator_prey(cfg)
         self.max_agents = self.env.max_agents
         self.obs_dim = self.env.obs_dim
         self.act_dim = self.env.act_dim

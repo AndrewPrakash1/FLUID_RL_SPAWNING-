@@ -73,6 +73,9 @@ class AlgoConfig:
     eps_spawn_max: float = 0.05
     eps_spawn_ramp_env_steps: int = 200_000
     spawn_action: int = 5          # PP action index for SPAWN
+    # When False the agent can never output SPAWN (greedy or random): a
+    # properly trained no-spawn control, not an accidental credit policy.
+    allow_spawn: bool = True
 
 
 @dataclass
@@ -82,6 +85,8 @@ class TrainConfig:
     log_interval_env_steps: int = 2_048
     eval_interval_env_steps: int = 25_000
     eval_episodes: int = 20
+    # Deterministic fixed-seed bank used for every checkpoint/run comparison.
+    eval_bank_size: int = 32
     checkpoint_interval_env_steps: int = 100_000
     seed: int = 0
     device: str = "cpu"

@@ -77,13 +77,25 @@ class VDNAgent:
 
         with torch.no_grad():
             q_values = self.q(obs_t)
+            if not self.cfg.allow_spawn:
+                q_values = q_values.clone()
+                q_values[..., self.spawn_action] = -1e9
             greedy = q_values.argmax(dim=-1)
 
             if evaluate:
                 actions = greedy
             else:
-                random_actions = self._spawn_biased_random_actions(
-                    b, m, eps_spawn)
+                if self.cfg.allow_spawn:
+                    random_actions = self._spawn_biased_random_actions(
+                        b, m, eps_spawn)
+                else:
+                    nonspawn = torch.tensor(
+                        [a for a in range(self.act_dim)
+                         if a != self.spawn_action],
+                        device=self.device)
+                    idx = torch.randint(
+                        0, nonspawn.numel(), (b, m), device=self.device)
+                    random_actions = nonspawn[idx]
                 use_random = (
                     torch.rand(b, m, device=self.device) < epsilon
                 ) & (mask_t > 0.5)

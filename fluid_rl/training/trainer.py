@@ -23,6 +23,8 @@ import torch
 from ..algos import ReplayBuffer, VDNAgent
 from ..config import TrainConfig
 from ..envs import FluidVecEnv
+from ..envs.fluid_vec_env import build_predator_prey
+from ..evaluation import evaluate_fixed_bank
 
 try:  # vendored at repo root; a missing helper must never stop training
     import orx_run as orx
@@ -162,9 +164,8 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
     os.makedirs("checkpoints", exist_ok=True)
 
     train_env = FluidVecEnv(cfg.env, population_explore=True, seed=cfg.seed)
-    eval_env = FluidVecEnv(
-        cfg.env, n_envs=cfg.env.n_eval_envs,
-        population_explore=False, seed=cfg.seed + 10_000)
+    # Reused raw env for the deterministic fixed-seed evaluation bank.
+    eval_env = build_predator_prey(cfg.env)
 
     agent = VDNAgent(train_env.obs_dim, train_env.act_dim, cfg.algo, device)
     buffer = ReplayBuffer(
@@ -182,7 +183,7 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
         "child_type", "active_after"])
 
     # ---- orx plan / progress -------------------------------------------- #
-    final_n_episodes = max(cfg.eval_episodes, 30)
+    final_n_episodes = cfg.eval_bank_size
     orx.plan([
         {"phase": "train", "of": cfg.total_env_steps, "unit": "env_steps"},
         {"phase": "final_eval", "of": final_n_episodes, "unit": "episodes"},
@@ -351,7 +352,8 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
 
         # --- periodic evaluation ----------------------------------------- #
         if env_step - last_eval_step >= cfg.eval_interval_env_steps:
-            last_eval = evaluate(agent, eval_env, cfg.eval_episodes)
+            last_eval = evaluate_fixed_bank(
+                agent, cfg.env, cfg.eval_bank_size, env=eval_env)
             print(f"[eval @ {env_step}] " + " ".join(
                 f"{k}={v:.3f}" for k, v in last_eval.items()
                 if k != "n_episodes"), flush=True)
@@ -370,7 +372,8 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
             last_ckpt_step = env_step
 
     # ---- final evaluation + summary ------------------------------------ #
-    final_eval = evaluate(agent, eval_env, final_n_episodes)
+    final_eval = evaluate_fixed_bank(
+        agent, cfg.env, cfg.eval_bank_size, env=eval_env)
     run.phase("final_eval", total=int(final_eval["n_episodes"]), unit="episodes")
     run.step(cfg.total_env_steps, **{
         f"final_{k}": v for k, v in final_eval.items()

@@ -1,17 +1,17 @@
-# Baseline experiment config: flat parameter-shared VDN on the reduced-scale
-# fluid Predator-Prey (size-inverse payoff, SIP). Economic parameters match the
-# paper's SIP setting (P=5, c_spawn=10, c_step=0.01); grid/prey/population and
-# parallelism are reduced for a local M1. PP cost args use the *reward-term*
-# sign convention, hence negative spawn_cost / step_cost.
-run_name: flat_vdn_pp_sip_reduced
+# Calibration A — cell 1: prey 24, population cap 10 on the 11x11 grid.
+# Purpose (fresh-eyes review): the baseline's 12 prey / cap 6 made spawning
+# return-flat and forced cap saturation. More prey + headroom tests whether
+# flat VDN learns a population BELOW the cap that tracks prey abundance.
+# Evaluation uses the deterministic 32-seed bank (same layouts every checkpoint).
+run_name: cal_prey24_cap10
 seed: 0
 device: cpu
 
-# Total transitions across all parallel envs (not vectorized iterations).
-total_env_steps: 1500000
+total_env_steps: 1000000
 log_interval_env_steps: 2048
 eval_interval_env_steps: 50000
 eval_episodes: 20
+eval_bank_size: 32
 checkpoint_interval_env_steps: 500000
 
 env:
@@ -21,17 +21,17 @@ env:
   population_explore: true
   grid: 11
   n_agents: 2
-  n_preys: 12
-  max_agents: 6
+  n_preys: 24
+  max_agents: 10
   agent_view_mask: 7
   stack_obs: 4
   easy_capture: 0
-  penalty: 0.0           # paper/official YAML disable the lone-predator penalty
+  penalty: 0.0
   prey_capture_reward: 5.0
-  spawn_cost: -10.0      # paper c_spawn=10 (SIP); PP sign convention is negative
-  step_cost: -0.01       # paper c_step=0.01
+  spawn_cost: -10.0
+  step_cost: -0.01
   max_steps: 100
-  scaled_reward: true    # SIP: per-agent capture payoff divided by population
+  scaled_reward: true
   divide_spawn_cost: true
   seed: 0
 
@@ -49,8 +49,9 @@ algo:
   target_update_interval: 200
   grad_clip: 1.0
   eps_start: 1.0
-  eps_final: 0.1          # paper VDN epsilon ~0.1
+  eps_final: 0.1
   eps_decay_env_steps: 100000
-  eps_spawn_max: 0.05          # paper VDN PP value
-  eps_spawn_ramp_env_steps: 800000
+  eps_spawn_max: 0.05
+  eps_spawn_ramp_env_steps: 600000
   spawn_action: 5
+  allow_spawn: true
