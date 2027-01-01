@@ -1,9 +1,9 @@
-# Calibration A — cell 1: prey 24, population cap 10 on the 11x11 grid.
-# Purpose (fresh-eyes review): the baseline's 12 prey / cap 6 made spawning
-# return-flat and forced cap saturation. More prey + headroom tests whether
-# flat VDN learns a population BELOW the cap that tracks prey abundance.
-# Evaluation uses the deterministic 32-seed bank (same layouts every checkpoint).
-run_name: cal_prey24_cap10
+# Trained no-spawn CONTROL for the SECA-2 round.
+# Flat parameter-shared VDN trained from scratch with the SPAWN action masked
+# in BOTH greedy and random action selection (algo.allow_spawn=false).
+# Economy matches the verified interior-optimum testbed: 12 prey / cap 6.
+# Evaluation is the deterministic 128-seed fixed bank.
+run_name: control_nospawn_12_cap6
 seed: 0
 device: cpu
 
@@ -11,8 +11,8 @@ total_env_steps: 1000000
 log_interval_env_steps: 2048
 eval_interval_env_steps: 50000
 eval_episodes: 20
-eval_bank_size: 32
-checkpoint_interval_env_steps: 500000
+eval_bank_size: 128
+checkpoint_interval_env_steps: 250000
 
 env:
   name: predator_prey
@@ -21,8 +21,8 @@ env:
   population_explore: true
   grid: 11
   n_agents: 2
-  n_preys: 24
-  max_agents: 10
+  n_preys: 12
+  max_agents: 6
   agent_view_mask: 7
   stack_obs: 4
   easy_capture: 0
@@ -54,4 +54,4 @@ algo:
   eps_spawn_max: 0.05
   eps_spawn_ramp_env_steps: 600000
   spawn_action: 5
-  allow_spawn: true
+  allow_spawn: false
