@@ -147,11 +147,16 @@ class SpawnController:
         return p.cpu().numpy().astype(np.float32)
 
     def act(self, obs: np.ndarray, mask: np.ndarray,
-            evaluate: bool = False) -> np.ndarray:
+            evaluate: bool = False, spawn_explore: float = 0.0) -> np.ndarray:
         """Choose binary spawn decisions g (B, M) int64; 0 on inactive slots.
 
-        Training mode samples from pi (on-policy A2C) and caches the graph
-        tensors for ``update``; evaluation mode is deterministic (p >= 0.5).
+        Training mode samples from a mixture behaviour policy
+        ``(1 - eta) * pi_theta + eta * Uniform{0, 1}`` per active slot, where
+        ``eta = spawn_explore`` is the exploration floor that keeps spawn
+        events flowing while the actor/critic are still learning (without it
+        the initial -10 spawn cost drives p -> 0 and the head never samples a
+        spawn again).  The exact mixture log-prob is used for the actor
+        gradient.  Evaluation mode is deterministic: spawn iff p >= 0.5.
         """
         obs_t, mask_t = self._tensors(obs, mask)
         if evaluate:
@@ -163,29 +168,46 @@ class SpawnController:
 
         logits = self.actor(obs_t, mask_t)
         dist = torch.distributions.Bernoulli(logits=logits)
-        g = dist.sample()
+        g_pi = dist.sample()
+        eta = float(spawn_explore)
+        if eta > 0.0:
+            use_rand = torch.rand_like(mask_t) < eta
+            g_rand = torch.bernoulli(torch.full_like(mask_t, 0.5))
+            g = torch.where(use_rand, g_rand, g_pi)
+        else:
+            g = g_pi
         # Inactive slots are masked out of both the loss and the env action.
         g = g * mask_t
-        logp = (dist.log_prob(g) * mask_t).sum(dim=-1)
+
+        p1 = dist.probs.clamp(1e-6, 1.0 - 1e-6)
+        p_pi_taken = torch.where(g > 0.5, p1, 1.0 - p1)
+        p_mix_taken = eta * 0.5 + (1.0 - eta) * p_pi_taken
+        logp = (torch.log(p_mix_taken) * mask_t).sum(dim=-1)
         entropy = (dist.entropy() * mask_t).sum(dim=-1)
         value = self.critic(obs_t, mask_t)
-        probs = dist.probs * mask_t
-        p_mean = probs.sum() / mask_t.sum().clamp(min=1.0)
+        p_mean = (p1 * mask_t).sum() / mask_t.sum().clamp(min=1.0)
         spawn_rate = (g * mask_t).sum() / mask_t.sum().clamp(min=1.0)
         self._cache = {
             "mask": mask_t,
+            "g": g,
             "sum_logp": logp,
             "sum_entropy": entropy,
             "value": value,
             "p_mean": float(p_mean.item()),
             "spawn_rate": float(spawn_rate.item()),
+            "explore": eta,
         }
         return g.cpu().numpy().astype(np.int64)
 
     # ------------------------------------------------------------------ #
     def update(self, rewards: np.ndarray, next_obs: np.ndarray,
-               next_mask: np.ndarray, done: np.ndarray) -> Dict[str, float]:
-        """One on-policy actor + critic step using the cached pre-step state."""
+               next_mask: np.ndarray, done: np.ndarray,
+               train_actor: bool = True) -> Dict[str, float]:
+        """One on-policy actor + critic step using the cached pre-step state.
+
+        ``train_actor=False`` (critic warm-up) still trains the critic and
+        reports metrics but leaves the spawn actor untouched.
+        """
         cache = self._cache
         self._cache = None
         if cache is None:
@@ -211,10 +233,12 @@ class SpawnController:
         )
         critic_loss = F.mse_loss(cache["value"], td_target)
 
-        self.actor_optim.zero_grad()
-        actor_loss.backward()
-        torch.nn.utils.clip_grad_norm_(self.actor.parameters(), cfg.grad_clip)
-        self.actor_optim.step()
+        if train_actor:
+            self.actor_optim.zero_grad()
+            actor_loss.backward()
+            torch.nn.utils.clip_grad_norm_(
+                self.actor.parameters(), cfg.grad_clip)
+            self.actor_optim.step()
 
         self.critic_optim.zero_grad()
         critic_loss.backward()
@@ -225,10 +249,15 @@ class SpawnController:
         if self.update_count % cfg.target_update_interval == 0:
             self.target_critic.load_state_dict(self.critic.state_dict())
 
+        has_spawn = (cache["g"] * mask_t).sum(dim=-1) > 0
+        adv_spawn = (float(advantage[has_spawn].mean().item())
+                     if bool(has_spawn.any()) else float("nan"))
         return {
             "spawn_head/p_spawn": float(cache["p_mean"]),
             "spawn_head/spawn_rate": float(cache["spawn_rate"]),
+            "spawn_head/explore": float(cache["explore"]),
             "spawn_head/adv": float(advantage.mean().item()),
+            "spawn_head/adv_spawn": adv_spawn,
             "spawn_head/abs_adv": float(advantage.abs().mean().item()),
             "spawn_head/entropy": float(cache["sum_entropy"].mean().item()),
             "spawn_head/value": float(cache["value"].mean().item()),

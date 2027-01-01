@@ -76,6 +76,16 @@ def learning_rate_at(env_step: int, cfg: TrainConfig) -> float:
     return a.lr + frac * (a.lr_min - a.lr)
 
 
+def spawn_explore_at(env_step: int, cfg: TrainConfig) -> float:
+    """SECA-2 spawn-head exploration floor eta (mixture with Uniform)."""
+    a = cfg.algo
+    if env_step < a.spawn_warmup_env_steps:
+        return a.spawn_explore_max
+    frac = min(1.0, (env_step - a.spawn_warmup_env_steps)
+               / max(1, a.spawn_explore_decay_env_steps))
+    return a.spawn_explore_max + frac * (a.spawn_explore_min - a.spawn_explore_max)
+
+
 def _mean(xs: List[float]) -> float:
     return float(np.mean(xs)) if xs else float("nan")
 
@@ -244,7 +254,9 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
         current_lr = learning_rate_at(env_step, cfg)
         agent.set_learning_rate(current_lr)
         if controller is not None:
-            spawn_g = controller.act(obs, mask)
+            spawn_explore = spawn_explore_at(env_step, cfg)
+            spawn_g = controller.act(
+                obs, mask, spawn_explore=spawn_explore)
             actions = agent.select_actions(
                 obs, mask, eps, eps_spawn, spawn_override=spawn_g)
         else:
@@ -253,7 +265,8 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
 
         if controller is not None:
             ctrl_metrics = controller.update(
-                rewards, next_obs, next_mask, dones)
+                rewards, next_obs, next_mask, dones,
+                train_actor=(env_step >= cfg.algo.spawn_warmup_env_steps))
             for k, v in ctrl_metrics.items():
                 ctrl_sums[k] = ctrl_sums.get(k, 0.0) + v
             ctrl_count += 1
@@ -356,6 +369,8 @@ def train(cfg: TrainConfig) -> Dict[str, float]:
                     record.get("spawn_head/p_spawn"))
                 orx_metrics["spawn_adv"] = _num(
                     record.get("spawn_head/adv"))
+                orx_metrics["spawn_adv_events"] = _num(
+                    record.get("spawn_head/adv_spawn"))
                 orx_metrics["spawn_critic_loss"] = _num(
                     record.get("spawn_head/critic_loss"))
             if last_eval:

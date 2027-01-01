@@ -64,5 +64,9 @@ algo:
   spawn_head: true
   spawn_head_lr: 0.001
   spawn_head_hidden: 64
-  spawn_entropy: 0.01
-  spawn_init_bias: -1.0
+  spawn_entropy: 0.02
+  spawn_init_bias: -3.0          # p(spawn) ~ 0.047 per active slot-step
+  spawn_explore_max: 0.04        # mixture floor with Uniform{0,1}
+  spawn_explore_min: 0.01
+  spawn_explore_decay_env_steps: 500000
+  spawn_warmup_env_steps: 100000  # critic warm-up, actor frozen

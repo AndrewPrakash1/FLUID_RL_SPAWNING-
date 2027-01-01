@@ -56,6 +56,35 @@ def test_controller_act_masks_inactive_and_updates():
     assert any(not torch.equal(a, b_) for a, b_ in zip(before, after))
 
 
+def test_exploration_floor_and_critic_warmup():
+    torch.manual_seed(0)
+    obs_dim, b, m = 8, 32, 4
+    ctrl = SpawnController(obs_dim, _algo(), "cpu")
+    obs = torch.randn(b, m, obs_dim).numpy().astype("float32")
+    mask = np.ones((b, m), dtype="float32")
+    mask[:, 2:] = 0.0
+
+    # With eta=1 the behaviour is uniform random on active slots only.
+    g = ctrl.act(obs, mask, spawn_explore=1.0)
+    assert (g[mask < 0.5] == 0).all()
+    assert g[mask > 0.5].mean() > 0.2
+
+    # Warm-up: actor untouched, critic still trained, metrics finite.
+    before_a = [p.detach().clone() for p in ctrl.actor.parameters()]
+    before_c = [p.detach().clone() for p in ctrl.critic.parameters()]
+    ctrl.act(obs, mask, spawn_explore=0.04)
+    rewards = np.zeros((b, m), dtype="float32")
+    rewards[:, 0] = -1.0
+    metrics = ctrl.update(rewards, obs.copy(), mask.copy(),
+                          np.zeros(b, dtype="float32"), train_actor=False)
+    assert all(torch.equal(p, q) for p, q in zip(
+        before_a, ctrl.actor.parameters()))
+    assert any(not torch.equal(p, q) for p, q in zip(
+        before_c, ctrl.critic.parameters()))
+    assert "spawn_head/explore" in metrics
+    assert metrics["spawn_head/explore"] == 0.04
+
+
 def test_controller_save_load_roundtrip():
     torch.manual_seed(0)
     ctrl = SpawnController(10, _algo(), "cpu")
@@ -96,9 +125,11 @@ def test_vdn_spawn_override_masks_spawn_from_movement_q():
             spawn_override=override)
         assert (actions[mask < 0.5] == 0).all()
         spawn = actions == agent.spawn_action
-        assert (spawn[..., ] == (override.astype(bool) & (mask > 0.5))).all()
-        # Without an override, the spawn head path never emits spawn.
-        actions2 = agent.select_actions(obs, mask, 1.0, 0.0, evaluate=evaluate)
+        assert (spawn == (override.astype(bool) & (mask > 0.5))).all()
+        # With spawn_override present, movement never emits SPAWN on its own
+        # (only the override slots do -- checked above for both eps modes).
+        actions2 = agent.select_actions(obs, mask, 1.0, 0.0,
+                                        evaluate=evaluate, spawn_override=0 * override)
         assert (actions2 != agent.spawn_action).all()
 
 

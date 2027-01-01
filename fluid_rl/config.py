@@ -84,8 +84,19 @@ class AlgoConfig:
     spawn_head: bool = False
     spawn_head_lr: float = 1e-3
     spawn_head_hidden: int = 64
-    spawn_entropy: float = 0.01
-    spawn_init_bias: float = -1.0
+    spawn_entropy: float = 0.02
+    # Initial bias -3 -> p(spawn) ~ 0.047 per active slot-step: spawns happen
+    # within an episode without immediately saturating the cap.
+    spawn_init_bias: float = -3.0
+    # Mixture exploration floor per active slot: behaviour is
+    # (1-eta)*pi + eta*Uniform{0,1}; eta decays from max to min over
+    # spawn_explore_decay_env_steps after the warm-up phase. Keeps spawn
+    # events sampled so the head cannot collapse to never-spawn.
+    spawn_explore_max: float = 0.04
+    spawn_explore_min: float = 0.01
+    spawn_explore_decay_env_steps: int = 500_000
+    # Critic-only warm-up: actor frozen while V_team learns population value.
+    spawn_warmup_env_steps: int = 100_000
 
 
 @dataclass
